@@ -129,10 +129,12 @@ The optional ``probly`` extra connects probly representations to scalar games. S
 
 * :class:`ProblyPredictor` wraps a caller-supplied representer and optional preprocessing. Use
   ``represent`` to get the representation with its member or sample structure intact, and
-  ``evaluate_outputs`` to get one scalar per input row for each available output. Model fitting,
-  sampler construction, and input preparation are the caller's responsibility.
-* :class:`ProblyGame` passes boolean coalition batches to the predictor. Supply ``preprocess``
-  when the representer needs model inputs derived from the coalitions.
+  ``evaluate_outputs`` to get one scalar per input row for each available output. Scalar evaluation
+  calls preprocessing, representation and quantification one row at a time. Custom callbacks must
+  preserve that row dimension. ``represent`` forwards the complete batch. Model fitting, sampler
+  construction and input preparation are the caller's responsibility.
+* :class:`ProblyGame` evaluates boolean coalitions. Supply ``preprocess`` when the representer needs
+  model inputs derived from the coalitions.
 * :class:`ImageProblyGame` uses the image regions as players. It replaces absent regions with a
   fixed fill and passes masked RGB image batches to the predictor. The caller supplies the image,
   region labels, fill choice, and model preprocessing. See :ref:`probly-image-example` for a

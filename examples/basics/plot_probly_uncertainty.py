@@ -12,8 +12,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
-from probly.representation.distribution import create_categorical_distribution
-from probly.representation.sample import create_sample
+from probly.representer import representer
 from sklearn.datasets import load_digits
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -73,21 +72,18 @@ for number, model in enumerate(models, start=1):
 # ----------------------
 #
 # Each model returns probabilities for the same ten digits, ordered from 0 to 9.
-# ``represent`` keeps both distributions as a probly sample. The
-# :class:`~shapiq_games.ProblyPredictor` turns that sample into scalar outputs.
+# probly's ``representer`` selects an ``IterableSampler`` for the list of models.
+# For each masked image, the sampler collects one categorical distribution per
+# model. ``sample_axis=0`` stacks those distributions along the first axis.
+# The :class:`~shapiq_games.ProblyPredictor` turns that sample into scalar outputs.
 # The probability output takes the mean probability of the fixed target digit,
 # 6, for every mask. Total uncertainty is the entropy of the mean prediction.
 # Aleatoric uncertainty is the mean of the two entropies, and the difference is
 # epistemic uncertainty, which measures disagreement between these two models.
 
 
-def represent(features: np.ndarray) -> object:
-    """Return one categorical distribution per classifier for every input row."""
-    members = [create_categorical_distribution(model.predict_proba(features)) for model in models]
-    return create_sample(members, sample_axis=0)
-
-
-predictor = ProblyPredictor(represent, preprocess=digit_features, class_index=target)
+ensemble_representer = representer(models, sample_axis=0)
+predictor = ProblyPredictor(ensemble_representer, preprocess=digit_features, class_index=target)
 game = ImageProblyGame(image, predictor, regions=regions, fill="black", normalize=False)
 views = {name: game.for_output(name) for name in ("probability", "total", "aleatoric", "epistemic")}
 

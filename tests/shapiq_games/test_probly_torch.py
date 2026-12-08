@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import random
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event, RLock, current_thread
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
 from shapiq_games import ProblyGame, ProblyPredictor, torch_cpu_context
+from shapiq_games.probly import _context
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("probly")
@@ -120,3 +127,50 @@ def test_torch_context_uses_eval_mode_and_temporarily_disables_gradients():
         assert not torch.is_grad_enabled()
     assert torch.is_grad_enabled()
     assert [module.training for module in model.modules()] == flags
+
+
+def test_torch_context_keeps_rng_isolated_across_models_and_threads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    main_thread = current_thread()
+    worker_attempted_entry = Event()
+    worker_entered_early = Event()
+    lock = RLock()
+
+    class ObservedLock:
+        def __enter__(self) -> None:
+            if current_thread() is not main_thread:
+                # Observe the competing acquisition while the first context is still open.
+                if lock.acquire(blocking=False):
+                    worker_entered_early.set()
+                    lock.release()
+                worker_attempted_entry.set()
+            lock.acquire()
+
+        def __exit__(self, *_: object) -> None:
+            lock.release()
+
+    monkeypatch.setattr(_context, "_TORCH_CPU_EVALUATION_LOCK", ObservedLock(), raising=False)
+    first_model, second_model = torch.nn.Dropout(0.5), torch.nn.Dropout(0.5)
+    first_context = torch_cpu_context(first_model)
+    second_context = torch_cpu_context(second_model)
+    cpu_rng = torch.get_rng_state()
+
+    def draw_from_second_context() -> Tensor:
+        with second_context(19):
+            worker_entered_early.set()
+            worker_attempted_entry.set()
+            return torch.rand(3)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with first_context(23):
+            future = pool.submit(draw_from_second_context)
+            assert worker_attempted_entry.wait(timeout=5)
+            assert not worker_entered_early.is_set()
+            first = torch.rand(3)
+        second = future.result(timeout=5)
+
+    torch.testing.assert_close(first, torch.rand(3, generator=torch.Generator().manual_seed(23)))
+    torch.testing.assert_close(second, torch.rand(3, generator=torch.Generator().manual_seed(19)))
+    torch.testing.assert_close(torch.get_rng_state(), cpu_rng, rtol=0, atol=0)
+    assert first_model.training and second_model.training

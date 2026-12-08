@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from threading import RLock
 from typing import TYPE_CHECKING
 
 from shapiq_games._optional import require
@@ -12,6 +13,10 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
 
+# Even contexts for different models temporarily use the same CPU RNG.
+_TORCH_CPU_EVALUATION_LOCK = RLock()
+
+
 def torch_cpu_context(model: object) -> Callable[[int], AbstractContextManager[None]]:
     """Build a seeded evaluation context for a CPU Torch model.
 
@@ -19,6 +24,8 @@ def torch_cpu_context(model: object) -> Callable[[int], AbstractContextManager[N
     no-grad with a CPU RNG seeded from a separate CPU ``Generator``. Exit restores the complete
     CPU RNG state and each module's original training flag, including mixed training/evaluation
     configurations and failures. Accelerator RNG state is neither seeded nor initialized.
+    These contexts are serialized across threads. Other code using the CPU RNG or changing the
+    model must be kept separate from evaluation by the caller.
 
     This is a bounded CPU evaluation context, not an automatic sampler configuration. Explicit
     sampling behavior belongs to the supplied probly representer. Keep the model and its
@@ -50,17 +57,18 @@ def torch_cpu_context(model: object) -> Callable[[int], AbstractContextManager[N
 
     @contextmanager
     def context(seed: int) -> Iterator[None]:
-        check_cpu()
-        flags = [(module, module.training) for module in model.modules()]
-        with torch.random.fork_rng(devices=[]), torch.no_grad():
-            generator = torch.Generator(device="cpu")
-            generator.manual_seed(seed)
-            torch.random.set_rng_state(generator.get_state())
-            try:
-                model.eval()
-                yield
-            finally:
-                for module, training in flags:
-                    module.training = training
+        with _TORCH_CPU_EVALUATION_LOCK:
+            check_cpu()
+            flags = [(module, module.training) for module in model.modules()]
+            with torch.random.fork_rng(devices=[]), torch.no_grad():
+                generator = torch.Generator(device="cpu")
+                generator.manual_seed(seed)
+                torch.random.set_rng_state(generator.get_state())
+                try:
+                    model.eval()
+                    yield
+                finally:
+                    for module, training in flags:
+                        module.training = training
 
     return context

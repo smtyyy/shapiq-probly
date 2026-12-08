@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from copy import copy
+from threading import Lock
 from typing import TYPE_CHECKING, Self
 
 import numpy as np
@@ -23,6 +24,9 @@ if TYPE_CHECKING:
 
     from shapiq.typing import CoalitionMatrix, GameValues
     from shapiq_games.typing import Fill
+
+
+_COALITION_CACHE_LOCK = Lock()
 
 
 def _cache_capacity(cache_size: int) -> int:
@@ -58,18 +62,25 @@ class _CoalitionEvaluator:
         values = np.empty(coalitions.shape[0], dtype=float)
         for index, coalition in enumerate(coalitions):
             key = np.packbits(coalition).tobytes()
-            outputs = self.cache.get(key)
+            with _COALITION_CACHE_LOCK:
+                outputs = self.cache.get(key)
+                if outputs is not None:
+                    self.cache.move_to_end(key)
             if outputs is None:
                 predictions = self.predictor.evaluate_outputs(self.inputs(coalition[None]))
                 outputs = {name: float(vector[0]) for name, vector in predictions.items()}
                 if self.cache_size:
-                    self.cache[key] = outputs
-                    if len(self.cache) > self.cache_size:
-                        self.cache.popitem(last=False)
-            elif self.cache_size:
-                self.cache.move_to_end(key)
+                    with _COALITION_CACHE_LOCK:
+                        self.cache[key] = outputs
+                        self.cache.move_to_end(key)
+                        if len(self.cache) > self.cache_size:
+                            self.cache.popitem(last=False)
             values[index] = _select_output(outputs, output)
         return values
+
+    def clear_cache(self) -> None:
+        with _COALITION_CACHE_LOCK:
+            self.cache.clear()
 
 
 class ProblyGame(Game):
@@ -185,7 +196,7 @@ class ProblyGame(Game):
 
     def clear_cache(self) -> None:
         """Clear scalar memoization shared by all views; keep precomputed game tables intact."""
-        self._evaluator.cache.clear()
+        self._evaluator.clear_cache()
 
 
 class ImageProblyGame(RegionGame):
@@ -304,4 +315,4 @@ class ImageProblyGame(RegionGame):
 
     def clear_cache(self) -> None:
         """Clear scalar memoization shared by all views; keep precomputed game tables intact."""
-        self._evaluator.cache.clear()
+        self._evaluator.clear_cache()

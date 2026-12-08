@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from itertools import combinations
 from math import factorial
+from threading import Event, Lock, current_thread
+from typing import override
 
 import numpy as np
 import pytest
 
 from shapiq_games import ImageProblyGame, ProblyGame, ProblyPredictor
+from shapiq_games.probly import _games
 
 pytest.importorskip("probly")
 
@@ -281,6 +286,55 @@ def test_lru_eviction_recomputes_identical_values():
     before_repeat = represent.calls
     np.testing.assert_array_equal(game(first), expected)
     assert represent.calls > before_repeat
+
+
+def test_lru_hit_survives_cache_clear_from_another_output_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    main_thread = current_thread()
+    reader_looked_up_value = Event()
+    resume_reader = Event()
+    lock = Lock()
+
+    class ObservedCacheLock:
+        def __enter__(self) -> None:
+            if current_thread() is main_thread and lock.locked():
+                resume_reader.set()
+            lock.acquire()
+
+        def __exit__(self, *_: object) -> None:
+            lock.release()
+
+    class PausedCache(OrderedDict[bytes, dict[str, float]]):
+        @override
+        def move_to_end(self, key: bytes, last: bool = True) -> None:
+            if current_thread() is not main_thread:
+                reader_looked_up_value.set()
+                assert resume_reader.wait(timeout=5)
+            super().move_to_end(key, last=last)
+
+        @override
+        def clear(self) -> None:
+            super().clear()
+            resume_reader.set()
+
+    monkeypatch.setattr(_games, "OrderedDict", PausedCache)
+    monkeypatch.setattr(_games, "_COALITION_CACHE_LOCK", ObservedCacheLock(), raising=False)
+    predictor = ProblyPredictor(_sample_model)
+    game = ProblyGame(3, predictor, cache_size=3)
+    sibling = game.for_output("epistemic")
+    coalition = np.array([[True, False, True]])
+    expected = game(coalition)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        read = pool.submit(game, coalition)
+        try:
+            assert reader_looked_up_value.wait(timeout=5)
+            # Resume the hit when clear locks the cache or has already removed the entry.
+            sibling.clear_cache()
+        finally:
+            resume_reader.set()
+        np.testing.assert_array_equal(read.result(timeout=5), expected)
 
 
 @pytest.mark.parametrize("normalize", [True, False])

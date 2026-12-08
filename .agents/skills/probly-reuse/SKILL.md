@@ -1,26 +1,35 @@
 ---
 name: probly-reuse
-description: Find existing shapiq and probly uncertainty implementations before designing or changing an uncertainty integration, representation or decomposition.
+description: Preserve the documented probly and shapiq pipelines when implementing or reviewing uncertainty integrations, games, representations, or decompositions.
 ---
 
-Read root `AGENTS.md` and the reuse/scientific-contract sections of `.github/CONTRIBUTING.md`.
+# Reuse the two pipelines
 
-- Search existing public APIs, tests and examples in the selected dependency revision before
-  adding code. Do not infer APIs from memory or silently add a probly dependency/version/path.
-- Start in shapiq with `src/shapiq_games/uncertainty.py` (existing forest entropy game),
-  `local_xai.py` (scalar callable and imputation), `src/shapiq/game.py` and `src/shapiq/typing.py`.
-  Reuse games, masks, approximators and baseline/index conventions.
-- In probly inspect `predictor.predict`, distribution factories, `representation.sample.Sample`
-  and `create_sample`, `representer.Sampler`, and `quantification.decompose` / `measure` / `quantify`.
-  Existing measures/decompositions cover entropy, variance and total/aleatoric/epistemic notions.
-  Prefer an adapter connecting public surfaces over copied uncertainty algorithms.
-- Check sample/class/row axes, weights, log base (shapiq's forest game uses base 2), seeded sampling
-  and scalar game-value conversion explicitly. Keep optional Torch/JAX backends optional at import.
-- Test a small independent numerical oracle plus decomposition identities, shape validation,
-  repeated calls, coalition batching/order and fresh instances. Add new games to the existing
-  contract registry and use offline fixtures/fakes and temporary caches.
-- Record reused entry points, justified new logic and dependency choice in the PR. Public API
-  additions include exports, reference entries and runnable examples under shapiq formatting.
+Before designing or reviewing an uncertainty change, read an official worked example for each
+relevant library. Verify the public entry points in the dependency revision used by the checkout.
+Record the examples, reused APIs, and reason for any new adapter in the PR.
 
-If a needed dependency source is unavailable, report what was inspected and what remains
-unverified; do not substitute an unrelated local checkout or fabricate compatibility evidence.
+- **probly.** Follow the model transformation or wrapper when needed, construction of the
+  representation, and quantification. Use existing measures and decompositions for the required
+  uncertainty. Evaluate that uncertainty when the task calls for evaluation. Start with
+  [Getting Started](https://pwhofman.github.io/probly/latest/getting_started.html), then compare
+  [MC dropout](https://pwhofman.github.io/probly/latest/auto_examples/transformation/plot_dropout.html)
+  or [subensembles](https://pwhofman.github.io/probly/stable/auto_examples/transformation/plot_subensemble_mnist.html).
+- **shapiq.** Reuse the explainer, game, or imputer that fits the task. For a custom game, map a batch
+  of Boolean coalitions to one scalar per row. Use the existing exact or budgeted computation and
+  `InteractionValues` for explanations, plots, and serialization. Start with
+  [Custom Games](https://shapiq.readthedocs.io/en/latest/auto_examples/basics/plot_custom_games.html)
+  and [Games from ML Models](https://shapiq.readthedocs.io/en/latest/auto_examples/basics/plot_ml_games.html).
+
+Use `pyproject.toml`, `uv.lock`, and the selected source to confirm availability and semantics.
+An already trained ensemble can enter at the representation stage. A trained Torch head with
+dropout can use a public sampler that activates the existing dropout during inference. Adding a
+transformation that changes the model also changes what the game explains.
+
+Keep the bridge focused on the scalar interface. Verify sample, row, and class axes, weights, log
+base, fixed targets, masking, baseline semantics, reproducibility across batches and cache use,
+and optional imports. Keep model uncertainty separate from imputation randomness and approximation
+error. Use a small analytical or exhaustive check when changing package behavior and follow the
+[contributor guide](../../../.github/CONTRIBUTING.md) for tests and public API changes.
+
+If the needed dependency source is unavailable, state what was checked and what remains unverified.

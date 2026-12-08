@@ -1,6 +1,6 @@
 ---
 name: probly-reuse
-description: Find existing shapiq and probly uncertainty implementations before designing or changing an uncertainty integration, representation or decomposition.
+description: Preserve the documented probly and shapiq pipelines when implementing or reviewing uncertainty integrations, games, representations, or decompositions.
 ---
 
 Read and follow the canonical repository skill at `.agents/skills/probly-reuse/SKILL.md`.

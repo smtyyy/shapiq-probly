@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "image_sha256": "49a67f292aa301341276ac0bfb7ba6b46e80b5728a70531b1ba0621566400c3c",
+  "image_id": "garage_solo",
+  "model_id": "google/vit-base-patch32-384",
+  "model_revision": "d285164d04ed60526ea1b462ba8cc7afbe53a31b",
+  "data_manifest_sha256": "34137b27b3c26567191c71709220b74151f2b4bea153d119013184801c7365c6",
+  "head_fingerprint": "ed404a37e6f8d178e332af5965096861c6d3b0d931eaa82f95769ec92068c9c5",
+  "head_seeds": [
+    0,
+    1,
+    2
+  ],
+  "mc_head_seed": 0,
+  "mc_seed": 17,
+  "mc_samples": 32,
+  "modes": [
+    "remove"
+  ],
+  "labels": [
+    "Dog",
+    "Guitar",
+    "Hat",
+    "Lamp"
+  ],
+  "gallery_image_origin": "AI-generated with ImageGen",
+  "prediction_axes": [
+    "mode",
+    "model_member_or_mc_draw",
+    "coalition",
+    "label"
+  ],
+  "feature_runtime": {
+    "device": "mps",
+    "torch": "2.9.1",
+    "transformers": "5.3.0"
+  },
+  "probly_source": {
+    "url": "https://github.com/pwhofman/probly.git",
+    "vcs_info": {
+      "vcs": "git",
+      "commit_id": "1189b3aef174b4aa4d5755de1cddbd1733a8b200",
+      "requested_revision": "1189b3aef174b4aa4d5755de1cddbd1733a8b200"
+    }
+  },
+  "predictions_sha256": "47593ec02106ba15b7d115cff341e7f054b756c913636d608c00717118badeaf"
+}

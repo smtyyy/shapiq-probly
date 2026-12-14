@@ -2,6 +2,7 @@
 
 ## Development
 
+- adds an offline image example explaining per-label probability and uncertainty from an ensemble and MC dropout.
 - adds `ViTRegionEncoder` and `ViTRegionFeatures` for sharing a vision transformer across images and prediction heads with pixel fills, null tokens or token removal.
 - adds `ProblyGame` and `ImageProblyGame` with shared prediction caches and independently normalized scalar views of probability and uncertainty.
 - adds the optional `ProblyPredictor` adapter for named scalar outputs, custom quantifiers and reproducible CPU sampling with `torch_cpu_context`.

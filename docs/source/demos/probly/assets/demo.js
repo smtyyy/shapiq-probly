@@ -136,11 +136,15 @@
     return data.scenes.find((scene) => scene.id === id);
   }
 
-  function requestAsset(root, file) {
+  function requestAsset(root, file, digest) {
     const path = `${root.dataset.root}${file}?v=${root.dataset.version ?? ""}`;
     if (!fetches.has(path)) {
-      fetches.set(path, fetch(path).then(async (response) => {
+      const bytes = digest.match(/../g).map((hex) => parseInt(hex, 16));
+      const integrity = `sha256-${btoa(String.fromCharCode(...bytes))}`;
+      fetches.set(path, fetch(path, { integrity }).then(async (response) => {
         if (!response.ok) throw new Error(`Could not load ${file}`);
+        // Share the verified image between both panels for the lifetime of the page.
+        if (file.endsWith(".png")) return URL.createObjectURL(await response.blob());
         const game = await response.json();
         const version = response.headers.get("X-Probly-Layout");
         if (version) previewVersions.set(game, version);
@@ -151,6 +155,27 @@
       }));
     }
     return fetches.get(path);
+  }
+
+  async function loadView(root, scene, layout) {
+    const [game, image] = await Promise.all([
+      requestAsset(root, layout.file, layout.digest),
+      requestAsset(root, scene.image, scene.imageDigest),
+    ]);
+    return { game, scene: { ...scene, image } };
+  }
+
+  function retryLoading(root, load) {
+    const retry = button("Retry loading", "retry");
+    retry.addEventListener("click", async () => {
+      await load();
+      if (document.activeElement === document.body) {
+        root.querySelector(
+          ".probly-demo-retry, .probly-demo-target-button[aria-pressed=true], .probly-demo-input-pane select",
+        )?.focus();
+      }
+    });
+    return retry;
   }
 
   function coalitionKey(visible, players) {
@@ -165,6 +190,12 @@
     };
   }
 
+  // Validate this demo's binary, equally weighted samples. Only probly's scores are displayed.
+  function binaryEntropy(probability) {
+    if (probability === 0 || probability === 1) return 0;
+    return -probability * Math.log(probability) - (1 - probability) * Math.log1p(-probability);
+  }
+
   function unpackLivePrediction(prediction, memberCount) {
     const { scores, members } = prediction ?? {};
     if (!Array.isArray(members) || members.length !== memberCount || members.some(
@@ -174,8 +205,10 @@
     }
     const { P, AU, EU, TU } = scores;
     const mean = members.reduce((sum, value) => sum + value, 0) / members.length;
-    if (Math.abs(mean - P) > 1e-9 || P < 0 || P > 1 || AU < -1e-9 || EU < -1e-9 || TU > Math.LN2 + 1e-9
-      || Math.abs(TU - AU - EU) > 1e-9) {
+    const meanEntropy = members.reduce((sum, value) => sum + binaryEntropy(value), 0) / members.length;
+    const tolerance = 1e-9;
+    if (P < 0 || P > 1 || Math.abs(mean - P) > tolerance || Math.abs(meanEntropy - AU) > tolerance
+      || Math.abs(binaryEntropy(mean) - TU) > tolerance || Math.abs(TU - AU - EU) > tolerance) {
       throw new Error("The model returned incompatible uncertainty scores.");
     }
     return {
@@ -202,12 +235,13 @@
     }
     if (!response.ok) throw new Error("Start the local model server or retry.");
     const data = await response.json();
-    if (data.scene !== scene.id || data.layout !== layout.id || data.version !== version
+    if (data?.scene !== scene.id || data.layout !== layout.id || data.version !== version
       || !Array.isArray(data.rows) || data.rows.length !== masksByKey.size) {
       throw new Error("The model response does not match the requested game.");
     }
     const rows = new Map();
-    for (const { mask, methods: predictions } of data.rows) {
+    for (const row of data.rows) {
+      const { mask, methods: predictions } = row ?? {};
       if (!Array.isArray(mask) || mask.length !== count || mask.some((value) => typeof value !== "boolean")) {
         throw new Error("The model response has an invalid region mask.");
       }
@@ -316,14 +350,14 @@
     return positions;
   }
 
-  function map(root, scene, game, showImage, { choose, point, overlay = false } = {}) {
+  function map(scene, game, showImage, { choose, point, overlay = false } = {}) {
     const [rows, cols] = game.grid;
     const frame = element("div", showImage ? "map probly-demo-input" : "map");
     frame.style.aspectRatio = `${cols} / ${rows}`;
     frame.toggleAttribute("data-many", game.names.length > 16);
     if (showImage || overlay) {
       const photo = element("img", overlay ? "overlay-photo" : "map-photo");
-      photo.src = `${root.dataset.root}${scene.image}`;
+      photo.src = scene.image;
       photo.alt = showImage ? scene.alt : "";
       frame.append(photo);
     }
@@ -763,8 +797,9 @@
       renderSelection = () => {};
 
       try {
-        const game = await requestAsset(root, layout.file);
+        const view = await loadView(root, scene, layout);
         if (revision !== sequence) return;
+        const { game } = view;
         const method = guide?.method ?? methodField.select.value;
         populate(methodField.select, Object.keys(game.methods).map((id) => [id, methods[id] ?? id]), method);
         const haveLayout = !guide || guide.layout === layout.id;
@@ -775,16 +810,14 @@
         const preferredLabel = accepted ? guide?.label : target;
         if (accepted && guide?.measure) measure = guide.measure;
         methodField.select.disabled = false;
-        renderSelection = buildViews(scene, layout, game, accepted ? guide : undefined);
+        renderSelection = buildViews(view.scene, layout, game, accepted ? guide : undefined);
         renderSelection(preferredLabel);
         if (announceReset && accepted) announcement.textContent = "Explorer reset.";
       } catch (error) {
         if (revision !== sequence) return;
         status.hidden = false;
-        status.textContent = "The saved predictions could not be loaded. Check your connection and try again.";
-        const retry = button("Retry loading");
-        retry.addEventListener("click", () => chooseLayout(guide, announceReset));
-        content.replaceChildren(retry);
+        status.textContent = "The image or predictions could not be loaded. Check your connection or reload the page.";
+        content.replaceChildren(retryLoading(root, () => chooseLayout(guide, announceReset)));
         console.error(error);
       }
     }
@@ -843,13 +876,12 @@
       populate(presetsField.select, choices);
       if (canChooseRegions) presetsField.select.options[0].hidden = true;
 
-      const sketch = map(root, scene, game, true, {
+      const sketch = map(scene, game, true, {
         choose: canChooseRegions ? toggleRegion : undefined,
         point: pointAt,
       });
       const visibleNote = element("p", "caption");
       const modeNote = element("p", "caption");
-      modeNote.hidden = game.exact;
       if (live) {
         modeNote.textContent = "Local model available. Choose any input. Global maps remain estimates.";
       } else if (previewVersion) {
@@ -892,7 +924,9 @@
         inputTools.append(selection);
       } else inputTools.append(actions);
       const inputBody = element("div", "pane-body");
-      inputBody.append(visibleNote, modeNote, comparisonActions);
+      const inputStatus = element("div", "input-status");
+      inputStatus.hidden = game.exact;
+      inputBody.append(visibleNote, inputStatus, comparisonActions);
       inputs.append(inputHeading, inputControls, sketch.frame, inputBody);
 
       const results = element("div", "results");
@@ -902,10 +936,11 @@
       const guideQuestion = element("p", "guide-question");
       const predictionStatus = element("p", "caption");
       predictionStatus.setAttribute("role", "status");
+      predictionStatus.tabIndex = -1;
       const retryPredictions = button("Retry evaluation");
       const evaluationStatus = element("div", "controls");
       evaluationStatus.append(predictionStatus, retryPredictions);
-      inputBody.insertBefore(evaluationStatus, comparisonActions);
+      inputStatus.append(modeNote, evaluationStatus);
       const scopeNote = element("p", "map-scope");
       results.append(resultHeading, guideQuestion, scores, scopeNote);
 
@@ -956,7 +991,7 @@
         element("p", "help", "Turn off Image overlay to compare solid contribution colors."),
       );
 
-      const scoreMap = map(root, scene, game, false, {
+      const scoreMap = map(scene, game, false, {
         choose: chooseRegion, point: pointAt, overlay: true,
       });
       const legend = element("div");
@@ -1035,7 +1070,10 @@
         requestLivePredictions(scene, layout, game, [...missing.values()]).then((rows) => {
           for (const [key, measurement] of rows) liveMeasurements.set(key, measurement);
         }).catch((error) => {
-          const message = error instanceof TypeError ? "Start the local model server or retry." : error.message;
+          let message = error.message;
+          if (error instanceof TypeError) message = "Start the local model server or retry.";
+          if (error.name === "SyntaxError") message = "The model returned an unreadable response. Retry the evaluation.";
+          if (error.name === "TimeoutError") message = "The model did not respond in time. Retry the evaluation.";
           for (const key of missing.keys()) failedMasks.set(key, message);
         }).finally(() => {
           for (const key of missing.keys()) pendingMasks.delete(key);
@@ -1062,12 +1100,19 @@
             unavailable.push(label);
           } else evaluating.push(label);
         }
+        const keepFocus = evaluationStatus.contains(document.activeElement);
         evaluationStatus.hidden = !evaluating.length && !unavailable.length;
+        modeNote.style.visibility = evaluationStatus.hidden ? "" : "hidden";
         retryPredictions.hidden = !unavailable.length;
         predictionStatus.textContent = [
           unavailable.length ? `Could not evaluate ${unavailable.join(" and ")}. ${[...failures].join(" ")}` : "",
           evaluating.length ? `Evaluating ${evaluating.join(" and ")}…` : "",
         ].filter(Boolean).join(" ");
+        if (keepFocus) {
+          if (evaluationStatus.hidden) resultHeading.focus();
+          else if (retryPredictions.hidden) predictionStatus.focus();
+          else retryPredictions.focus();
+        }
       }
 
       function visibleInputLabel() {
@@ -1463,10 +1508,10 @@
   async function renderCoverage(root, data) {
     const study = data.coverage;
     if (!study) throw new Error("Missing training coverage data.");
-    const scene = sceneById(data, study.scene);
-    const layout = scene.layouts.find(({ id }) => id === study.layout);
-    const [game, evaluation] = await Promise.all([
-      requestAsset(root, layout.file), requestAsset(root, study.studyFile),
+    const source = sceneById(data, study.scene);
+    const layout = source.layouts.find(({ id }) => id === study.layout);
+    const [{ game, scene }, evaluation] = await Promise.all([
+      loadView(root, source, layout), requestAsset(root, study.studyFile, study.digest),
     ]);
     const { methodBefore, methodAfter, label } = study;
     const ensembleBefore = game.methods[methodBefore][label];
@@ -1497,7 +1542,7 @@
     preset.select.options[0].hidden = true;
     const inputControls = element("div", "pane-controls");
     inputControls.append(preset.field);
-    const sketch = map(root, scene, game, true, { choose: toggleRegion, point: pointAt });
+    const sketch = map(scene, game, true, { choose: toggleRegion, point: pointAt });
     const inputBody = element("div", "pane-body");
     const visibleNote = element("p", "caption");
     const announcement = liveRegion();
@@ -1519,7 +1564,7 @@
     const mapControls = element("div", "pane-controls");
     const preview = element("p", "map-preview");
     mapControls.append(explain.field, preview);
-    const heat = map(root, scene, game, false, { choose: chooseRegion, point: pointAt, overlay: true });
+    const heat = map(scene, game, false, { choose: chooseRegion, point: pointAt, overlay: true });
     heat.frame.setAttribute("role", "img");
     const mapBody = element("div", "pane-body");
     const legend = element("div");
@@ -1744,7 +1789,6 @@
   }
 
   async function start(root, data) {
-    const fallback = root.querySelector("noscript")?.textContent ?? "";
     try {
       if (data?.version !== 1) throw new Error("Missing or unsupported probly demo data.");
       root.replaceChildren();
@@ -1752,8 +1796,9 @@
       else await renderExplorer(root, data, root.dataset.step === "detail");
     } catch (error) {
       console.error("Could not start the probly demo:", error);
-      root.replaceChildren(element("p", "help", "The interactive explanation could not be loaded."));
-      if (fallback) root.insertAdjacentHTML("beforeend", fallback);
+      const message = element("p", "help", "The interactive explanation could not be loaded.");
+      message.setAttribute("role", "status");
+      root.replaceChildren(message, retryLoading(root, () => start(root, data)));
     }
   }
 

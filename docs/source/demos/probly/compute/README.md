@@ -114,6 +114,9 @@ uv run --no-sync python "$compute/pack.py" \
 The packer checks label order, model identity, the manifest, held-out metrics,
 coalitions, entropy decomposition and explanation sums. It records SHA-256 hashes
 of the quantitative inputs in `predictions.json` and of browser files in `data.js`.
+The browser checks the saved layouts, coverage report and scene images against
+these digests when fetching them. A mismatched file prompts a retry. Deploy the
+assets together so a page never combines a new image with an old explanation.
 Compare the staged files in `results/web/` with `assets/` before copying a complete
 new set there. Update the gallery, scene configuration, metrics in the prose and any
 questions affected by changed model outputs together. Keep the scripts and stylesheet
@@ -142,6 +145,9 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - On the demo page, open the guitar pair question. Compare the four local scores
   with the signed local interaction. Changing another visible region must update
   the context while the global k-SII map stays fixed.
+- Block an image or layout request, then switch to that scene. Verify that no
+  previous result remains, unblock the request and activate **Retry loading**
+  from the keyboard. Repeat for the coverage report.
 
 ## Preview new 6×6 inputs locally
 
@@ -171,3 +177,9 @@ Global Shapley and k-SII maps remain fixed when a user changes the visible input
 The preview reuses measured member predictions for recorded masks, evaluates new
 masks with the same seeded sampler and retains up to 512 additional rows in memory.
 A local pair contrast evaluates its four masks with the remaining regions fixed.
+The browser checks each response against the requested masks and validates the
+binary entropy scores against the supplied members before displaying the results.
+To test slow responses, throttle the connection and toggle a region in the 6×6
+grid twice while comparing pairs. The same key should stay under the pointer.
+Switch inputs before a response arrives, then verify that the displayed values
+belong to the current input. A failed response should allow a retry.

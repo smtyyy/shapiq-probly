@@ -625,6 +625,10 @@ def pack_assets(config: dict, args: argparse.Namespace, destination: Path) -> No
     coverage_report = args.results / "study.json"
     scene, coverage = pack_coverage(coverage_snapshot, coverage_report, destination, labels)
     scenes.append(scene)
+    for scene in scenes:
+        scene["imageDigest"] = hashlib.sha256(
+            (destination / scene["image"]).read_bytes()
+        ).hexdigest()
     coverage["digest"] = hashlib.sha256(
         (destination / "coverage-study.json").read_bytes()
     ).hexdigest()

@@ -289,6 +289,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Reuse the model hint's space while loading so the region keys stay in place. */
+.probly-demo-input-status {
+  display: grid;
+}
+
+.probly-demo-input-status > * {
+  grid-area: 1 / 1;
+}
+
 .probly-demo-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));

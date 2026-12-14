@@ -86,3 +86,33 @@ The archives store Boolean rows ordered by coalition ID with region 0 as the hig
 Probabilities have axes (member or dropout draw, row, label) in the order Dog, Guitar,
 Hat and Lamp. The ensemble evaluates three trained heads. The 32 dropout draws reuse
 the trained first head and the same random seed for each input.
+
+## Build and check the browser files
+
+Sphinx copies the [published browser assets](../assets/) without running the training
+or packing scripts. A fresh checkout is enough to view the static demo. Repacking the
+exact published numbers requires the original unrounded local predictions. The
+rounded rows in the browser cannot reconstruct those files. For the fine grid only
+the four saved inputs are displayed alongside the estimated global explanations.
+
+Keep all four `*-parts.npz` files, `garage-fine.npz`, `study.json` and `coverage.npz`
+from the preceding steps together in `results/`. To replay the original results with
+the published gallery archive, training profile and configuration, run
+`uv run --no-sync python docs/source/demos/probly/compute/pack.py`. For a fresh fit,
+use the matching gallery, configuration and training files from the same run.
+
+```sh
+uv run --no-sync python "$compute/pack.py" \
+  --config "$config" --results "$run_dir" --assets "$run_dir/web" \
+  --gallery "$run_dir/gallery/garage_solo_predictions.npz" \
+  --training-report "$run_dir/training-report.json" \
+  --training-inputs "$run_dir/training-data.json"
+```
+
+The packer checks label order, model identity, the manifest, held-out metrics,
+coalitions, entropy decomposition and explanation sums. It records SHA-256 hashes
+of the quantitative inputs in `predictions.json` and of browser files in `data.js`.
+Compare the staged files in `results/web/` with `assets/` before copying a complete
+new set there. Update the gallery, scene configuration, metrics in the prose and any
+questions affected by changed model outputs together. Keep the scripts and stylesheet
+in `assets/`. Verify the rendered pages with the project documentation build.

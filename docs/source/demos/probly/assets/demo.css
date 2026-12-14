@@ -7,6 +7,7 @@
   --probly-zero: #fff;
   --probly-au: #687b83;
   --probly-eu: #ab7544;
+  --probly-scroll-space: 0.7rem;
   container-type: inline-size;
   margin: 1.5rem 0;
   color: var(--probly-ink);
@@ -14,6 +15,11 @@
 
 .probly-demo [hidden] {
   display: none;
+}
+
+.back-to-top.probly-demo-overlap:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .probly-demo :is(p, dl, ol, figure) {
@@ -226,6 +232,10 @@
   color: var(--probly-ink);
 }
 
+.probly-demo select {
+  height: 2.75rem;
+}
+
 .probly-demo button,
 .probly-demo summary {
   cursor: pointer;
@@ -251,14 +261,40 @@
 }
 
 .probly-demo-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.25rem;
+}
+
+.probly-demo-grid {
+  grid-template-columns: repeat(var(--probly-columns), minmax(0, 1fr));
+}
+
+.probly-demo-selection {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .probly-demo-chip-list button {
-  padding: 0.25rem 0.55rem;
+  padding: 0.25rem 0.2rem;
   font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.probly-demo-input-feedback {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 0.25rem 0.85rem;
+  max-width: 43rem;
 }
 
 .probly-demo-guide-list {
@@ -267,6 +303,13 @@
   align-items: center;
   gap: 0.4rem;
   font-size: 0.86rem;
+}
+
+.probly-demo-guide-list a,
+.probly-demo-guide-menu > summary {
+  min-height: 2rem;
+  padding-block: 0.35rem;
+  box-sizing: border-box;
 }
 
 .probly-demo-target-buttons {
@@ -304,30 +347,35 @@
 }
 
 .probly-demo-rail {
-  position: relative;
-  height: 2.05rem;
-  margin-inline: 0.3rem;
-  background: linear-gradient(var(--shapiq-border), var(--shapiq-border)) center / 100% 1px no-repeat;
+  display: grid;
+  grid-template-rows: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center start;
+  gap: 0.1rem;
+  margin-inline: 0.4rem;
+  background: linear-gradient(var(--shapiq-border), var(--shapiq-border)) left 0.5rem / 100% 1px no-repeat;
 }
 
 .probly-demo-dot,
 .probly-demo-mean {
-  position: absolute;
-  left: var(--probly-position);
-  top: var(--probly-vertical, 50%);
-  width: 0.48rem;
-  height: 0.48rem;
+  position: relative;
+  grid-column: 1;
+  --dot-size: min(0.44rem, var(--probly-dot-width));
+  left: calc(var(--probly-position) - var(--dot-size) / 2);
+  width: var(--dot-size);
+  aspect-ratio: 1;
   border-radius: 50%;
-  transform: translate(-50%, -50%);
   background: var(--probly-blue);
 }
 
 .probly-demo-mean {
+  grid-row: 1;
+  left: var(--probly-position);
   width: 0.58rem;
   height: 0.58rem;
   border: 1px solid var(--shapiq-surface);
   border-radius: 0.09rem;
-  transform: translate(-50%, -50%) rotate(45deg);
+  transform: translateX(-50%) rotate(45deg);
   background: var(--probly-ink);
 }
 
@@ -475,6 +523,7 @@
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .probly-demo-coverage-table caption {
@@ -484,11 +533,19 @@
 }
 
 .probly-demo-coverage-table :is(th, td) {
-  padding: 0.4rem;
+  padding: 0.24rem 0.4rem;
   border-bottom: 1px solid var(--shapiq-border);
   text-align: start;
   vertical-align: top;
   overflow-wrap: anywhere;
+}
+
+.probly-demo-coverage-table :is(td, th:not(:first-child)) {
+  text-align: end;
+}
+
+.probly-demo-coverage-table th[scope="rowgroup"] {
+  background: var(--shapiq-surface-raised);
 }
 
 .probly-demo-live {
@@ -510,14 +567,20 @@
 
 .probly-demo-results {
   grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
 }
 
-/* Leave space for the documentation header and its back-to-top link. */
 .probly-demo,
 .probly-demo :is(button, select, summary, input, a),
 .probly-demo-toolbar,
 .probly-demo-results {
-  scroll-margin-block-start: 6rem;
+  scroll-margin-block-start: var(--probly-scroll-space);
+}
+
+@media (max-width: 63em) {
+  .probly-demo {
+    --probly-scroll-space: calc(var(--header-height, 3rem) + 0.5rem);
+  }
 }
 
 .probly-demo-toolbar {
@@ -672,6 +735,19 @@
   background: var(--shapiq-surface-raised);
 }
 
+.probly-demo-score-strip [data-explained] {
+  box-shadow: inset 0 -2px var(--probly-ink);
+}
+
+.probly-demo-score-table [data-explained] > th {
+  box-shadow: inset 3px 0 var(--probly-ink);
+  padding-inline-start: 0.55rem;
+}
+
+.probly-demo-score-table [data-explained] > td {
+  font-weight: 650;
+}
+
 .probly-demo-panes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -761,7 +837,7 @@
 }
 
 @media (max-height: 41rem) {
-  @container (min-width: 43rem) {
+  @container (min-width: 32rem) {
     .probly-demo-workspace {
       grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
       align-items: start;
@@ -821,7 +897,7 @@
   }
 }
 
-@container (max-width: 17rem) {
+@container (max-width: 19rem) {
   .probly-demo-score-table {
     table-layout: fixed;
     font-size: 0.76rem;
@@ -847,7 +923,9 @@
   .probly-demo-score-table .probly-demo-score-code {
     display: inline;
   }
+}
 
+@container (max-width: 17rem) {
   .probly-demo-panes {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0.9rem;
@@ -863,8 +941,37 @@
   }
 }
 
+@media (max-height: 38rem) {
+  .probly-demo-workspace {
+    gap: 0.35rem;
+  }
+
+  .probly-demo-score-table :is(th, td) {
+    padding-block: 0.125rem;
+  }
+
+  .probly-demo-panes,
+  .probly-demo-panes > :is(.probly-demo-input-pane, .probly-demo-map-pane) {
+    row-gap: 0.2rem;
+  }
+
+  .probly-demo-results {
+    gap: 0.25rem;
+  }
+}
+
 @media (pointer: coarse) {
-  .probly-demo :is(button, select) {
+  .probly-demo :is(button, select, .probly-demo-guide-menu > summary, .probly-demo-guide-list a) {
     min-height: 2.75rem;
+  }
+}
+
+@media (max-height: 26rem) {
+  .probly-demo-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .probly-demo .probly-demo-chip-list button {
+    min-height: 2.4rem;
   }
 }

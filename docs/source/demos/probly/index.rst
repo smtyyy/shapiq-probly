@@ -16,10 +16,12 @@ Choose a prediction and change which regions the model sees in *Garage Solo*. Us
 Compare two inputs
 ------------------
 
-Choose **Compare inputs** beside the image to use the current selection as A. B starts with the
+Choose **Compare inputs** above the image to use the current selection as A. B starts with the
 same visible regions and is selected for editing. Switch between **A** and **B** to edit each
-input separately. The prediction table keeps A on the left and shows the change from A to B
-(B minus A), whichever input you are editing. Both inputs use the selected target and model.
+input separately. The table shows B minus A whichever input you are editing. Both inputs use
+the selected target and model. The probability change is in percentage points (pp).
+Differences are computed before rounding, so subtracting the displayed values can give
+a slightly different result.
 
 A guided question starts with two prepared inputs. Switching between A and B lets you answer the
 question with those inputs. Editing a mask or changing the target, model or explanation switches
@@ -27,6 +29,8 @@ to the regular A/B controls. **Leave guide** does the same without an edit. Both
 table stay in place. Choose the question again to reload its original inputs.
 
 Select regions on the image or use the numbered buttons under **Input options**.
+In a grid, use the arrow keys to move between buttons and Space to toggle a region.
+**Reset** restores the initial Dog prediction on the full Garage Solo image.
 For Garage Solo in the 6×6 layout, the local preview evaluates selections that are outside the
 saved model predictions. Without that preview, the recorded presets remain available.
 The 3×3 and named-region layouts already have saved predictions for every selection.
@@ -39,8 +43,9 @@ What you see
 **Prediction targets.** Dog, Guitar, Hat, and Lamp are separate presence questions. More than
 one can be true in a scene. Changing the prediction target keeps the visible regions fixed.
 Open **Prediction details** to see how individual predictions contribute to their mean.
-Each dot shows the probability from one ensemble head or one MC dropout draw. The diamond marks
-their mean.
+Each dot shows the probability from one ensemble head or one MC dropout draw. Only the
+horizontal position encodes probability. Dots stack vertically to keep close predictions
+visible. The diamond marks their mean. Expand the list below the chart to inspect each value.
 
 **Uncertainty.** Aleatoric uncertainty (AU) is the mean entropy of the individual binary
 predictions. Epistemic uncertainty (EU) is the gap between the entropy of the mean prediction
@@ -52,8 +57,10 @@ sample and its visible input.
 **Visible regions.** Every region groups native vision-transformer patches. The model receives
 its class token and the patch tokens for the selected regions. Gray shows where tokens were
 removed. Named regions follow parts of the scene and can cover several objects.
+Select a region on the **map** to inspect its contribution while keeping the input fixed.
+Under **Map options**, turn off **Image overlay** to compare the colors against the scale.
 
-**Contributions.** Choose probability, AU, EU, or TU directly above the Shapley map. Changing
+**Contributions.** Choose probability (P), AU, EU, or TU directly above the Shapley map. Changing
 the visible regions updates the prediction table. The map stays fixed because it explains the
 chosen score across all coalitions. Each contribution averages the effect of adding its region.
 The contributions sum to the full-image score minus the empty-coalition score. The empty
@@ -65,8 +72,8 @@ change the target or score, read the accompanying scale and signed values.
 
 **Pairs.** Use **Map options** to open the pair view and choose two regions.
 Their order-two k-SII value summarizes the pair's non-additive effect across the game. The
-local comparison holds the other visible regions of the active input fixed. It adds the scores with both regions
-and with neither region, then subtracts the two scores with one region alone. The local
+local comparison holds the other visible regions of the active input fixed. It adds the scores
+with both regions and with neither region, then subtracts the two scores with one region alone. The local
 contrast can have a different sign from the k-SII value.
 
 **Exact and estimated explanations.** The 3×3 and named-region explanations use every

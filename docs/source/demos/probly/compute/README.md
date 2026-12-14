@@ -125,6 +125,24 @@ The change is +31.56 percentage points. For Lamp with MC dropout and named regio
 0, 1, 2, 3, 5 and 9 visible, EU is 0.0136 nats. Premature rounding of the archived
 scores changes the last digit in both cases. Review these examples after a new fit.
 
+### Check the built explorer
+
+On the home page and the demo page, try the following with a mouse, a keyboard and
+a narrow touch viewport. Keep the console open to catch loading or rendering errors.
+
+- From the full image, open **Input options** and toggle region 0 twice. The first
+  activation must hide exactly that region. The second restores the original values.
+  Repeat on the image and in the training comparison. Moving focus alone keeps the input.
+- Close **Prediction details**, switch from Dog to Lamp, then reopen the panel. The
+  first visible frame must already show Lamp. In MC dropout mode, check the 32 dots
+  against the list, especially when many predictions are near the same endpoint.
+- Open the Hat comparison and edit B. The guidance must disappear while A stays
+  fixed. Restore B, then exit with B active. The explorer should keep that input.
+  A new comparison should start with zero differences.
+- On the demo page, open the guitar pair question. Compare the four local scores
+  with the signed local interaction. Changing another visible region must update
+  the context while the global k-SII map stays fixed.
+
 ## Preview new 6×6 inputs locally
 
 Build the documentation with its full example dependencies. Use the same model,

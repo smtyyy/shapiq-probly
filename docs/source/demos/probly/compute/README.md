@@ -142,6 +142,9 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - Open the Hat comparison and edit B. The guidance must disappear while A stays
   fixed. Restore B, then exit with B active. The explorer should keep that input.
   A new comparison should start with zero differences.
+- On a narrow screen, open the AU question and press **P** twice at the same
+  screen position. The second press should still hit **P**. Both the selected
+  measure and the signed map value should stay visible as the question closes.
 - On the demo page, open the guitar pair question. Compare the four local scores
   with the signed local interaction. Changing another visible region must update
   the context while the global k-SII map stays fixed.

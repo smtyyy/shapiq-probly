@@ -3,8 +3,10 @@ Explaining Predictive Uncertainty
 
 .. rst-class:: shapiq-examples-lead
 
-Choose a prediction and change which regions the model sees in *Garage Solo*. Use
-**Try a question** for a guided comparison or open **Image and layout** to explore other scenes.
+Choose an object in *Garage Solo*. Select regions on the left to change what the model sees.
+Select a score and a region on the right to see how that region contributes to the score.
+For a guided comparison, open **Try a question**. Look for an example where the average
+prediction barely changes even though the models disagree much more.
 
 .. _probly-image-explorer:
 
@@ -31,6 +33,7 @@ table stay in place. Choose the question again to reload its original inputs.
 Select regions on the image or use the numbered buttons under **Input options**.
 In a grid, use the arrow keys to move between buttons and Space to toggle a region.
 **Reset** restores the initial Dog prediction on the full Garage Solo image.
+**Image and layout** opens the other scenes and region layouts.
 For Garage Solo in the 6×6 layout, the local preview evaluates selections that are outside the
 saved model predictions. Without that preview, the recorded presets remain available.
 The 3×3 and named-region layouts already have saved predictions for every selection.
@@ -40,8 +43,10 @@ region layout starts a new input because the region definitions change.
 What you see
 ------------
 
-**Prediction targets.** Dog, Guitar, Hat, and Lamp are separate presence questions. More than
-one can be true in a scene. Changing the prediction target keeps the visible regions fixed.
+**Prediction targets.** Dog, Guitar, Hat, and Lamp are separate presence questions about the
+image. More than one can be true. The model uses the visible regions as evidence and can
+still assign a positive probability to a hidden object. Changing the prediction target
+keeps the visible regions fixed.
 Open **Prediction details** to see how individual predictions contribute to their mean.
 Each dot shows the probability from one ensemble head or one MC dropout draw. Only the
 horizontal position encodes probability. Dots stack vertically to keep close predictions
@@ -52,7 +57,9 @@ predictions. Epistemic uncertainty (EU) is the gap between the entropy of the me
 and that mean entropy. Together they sum to total predictive uncertainty (TU), the entropy of
 the mean. It is highest at a mean of 50% for a yes-or-no question. When the heads move closer
 together near 50%, EU can fall as TU rises. These quantities describe the selected model
-sample and its visible input.
+sample and its visible input. AU can be high because an informative region was hidden.
+It does not establish that the label is inherently noisy. Low EU means the predictions
+agree, even when they are all wrong. All heads share one frozen image encoder.
 
 **Visible regions.** Every region groups native vision-transformer patches. The model receives
 its class token and the patch tokens for the selected regions. Gray shows where tokens were
@@ -80,9 +87,10 @@ contrast can have a different sign from the k-SII value.
 coalition. These exact games also show pair interactions from order-two k-SII. The 6×6
 view uses KernelSHAP to estimate Shapley values and KernelSHAP-IQ to estimate pairwise
 k-SII. These global maps stay fixed when the input changes. The model predicts for the
-selected mask and the checks beneath the explanation show how estimates vary with budget
-and seed. The grouping determines the players in each game, so
-changing the grouping also changes the attribution.
+selected mask. The checks beneath the explanation compare estimates across budgets and
+seeds. The 6×6 reference is itself an estimate. Agreement with it measures stability and
+leaves the exact error unknown. Changing the grouping changes the players in the game
+and can change the attribution.
 
 .. _probly-training-coverage:
 
@@ -100,9 +108,12 @@ those images for verified guitar negatives featuring violins and cellos.
    :fallback: demos/probly/violin.png
    :alt: A musician holds a violin and bow.
 
-The predictions and their uncertainty can both change when the training data changes. The
-held-out results describe the two test groups across paired training runs. The ordinary
-test images form a separate group from the held-out violins and cellos.
+The image above shows one pair of ensembles trained with the same seed. Compare it with
+**Results on held-out images**. Those averages cover three paired training runs on two
+fixed groups of full images. The 25 images of violins or cellos all lack a guitar.
+The other 96 images include 48 with a guitar and 48 without one. A change in one image
+can go in a different direction from the group average. Masking the violin changes
+the predictions above and leaves the held-out evaluation fixed.
 
 Choose regions on the image or under **Input options** to change the input for both
 ensembles together. Use **Explain coverage** directly above the map to explain either
@@ -152,10 +163,15 @@ responds to visible regions. The :download:`training report <assets/training.jso
 split counts, metrics for both sampling methods, and fit settings. The test sample was selected
 by label quotas, so its label frequencies reflect the sampling protocol.
 
-The heads pass their binary class distributions to ``probly``, which builds the sample and
-computes the uncertainty scores. A :class:`~shapiq_games.ProblyGame` selects one scalar per
-Boolean coalition. ``shapiq`` uses the game to compute Shapley values and interactions. The
-browser reads the recorded scores and explanations.
+For each visible input, a ``probly`` representer collects one binary distribution per
+label and ensemble member or dropout draw. The same dropout seed is used for every input.
+When preparing the browser files, we reconstruct these samples from stored member
+probabilities. The ``probly`` functions ``categorical_from_mean`` and ``decompose`` give
+the mean prediction and uncertainty scores. A :class:`~shapiq_games.ProblyGame` selects
+one raw score per Boolean coalition. ``shapiq`` uses the game to compute Shapley values
+and interactions. The browser reads the recorded results. For a new 6×6 selection, the
+local preview evaluates the same model and quantifies the predictions with ``probly``.
+The global explanations stay fixed.
 
 The :ref:`Garage Solo example <probly-guitar-dog-example>` shows the Python workflow with saved
 model predictions. The :ref:`probly API guide <games-probly>` explains how to pass a different

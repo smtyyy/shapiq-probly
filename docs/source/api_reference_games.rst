@@ -181,9 +181,11 @@ preprocessor can convert to the heads' tensor format. Supply a representer that 
 heads and retains their categorical outputs. Connect the predictor to ``ProblyGame`` and select
 an output with ``for_output``. Pass a scalar view to :class:`~shapiq_benchmark.Benchmark` to compare
 approximators for a fixed uncertainty output and missing-patch strategy. See :ref:`probly-vit-example`.
-For two binary labels that can co-occur, a custom quantifier can expose each label's marginal
+For binary labels that can co-occur, a custom quantifier can expose each label's marginal
 probability and entropy components as separate scalar views. The :ref:`Garage Solo example
-<probly-guitar-dog-example>` uses this approach to compare an ensemble with MC dropout.
+<probly-guitar-dog-example>` applies this to four labels and compares an ensemble with
+MC dropout. The marginal probabilities alone do not give the probability that two objects
+are present together.
 
 For CPU MC dropout, pass a probly ``Sampler`` and
 ``evaluation_context=torch_cpu_context(model)``. Scalar evaluation uses the same seed for each

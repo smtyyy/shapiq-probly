@@ -11,7 +11,7 @@
   };
   const scoreNames = { ...measures, TU: "Total (TU)" };
   const interpretation = {
-    P: "P estimates whether the selected object is present.",
+    P: "P estimates whether the image contains this object. Map values use percentage points (pp).",
     AU: "High AU means individual predictions tend to be close to 50%.",
     EU: "Higher EU means the predictions disagree more.",
     TU: "TU is highest when the mean prediction is 50%.",
@@ -305,7 +305,7 @@
 
   function describeVisible(visible, count) {
     if (visible.length === count) return `All ${count} regions visible`;
-    if (!visible.length) return "Empty coalition · class token only";
+    if (!visible.length) return "No regions visible · class token only";
     if (count > 16 && visible.length > 8) {
       const shown = `${visible.length} of ${count} regions visible`;
       const hidden = Array.from({ length: count }, (_, id) => id).filter((id) => !visible.includes(id));
@@ -662,7 +662,7 @@
       scene: home.scene, layout: home.layout, label: home.label, method: home.method,
       before: home.before, after: home.after,
       inputs: [`#${reveal} hidden`, `#${reveal} shown`], measure: "EU",
-      finding: () => "The heads disagree more in B, at almost the same mean.",
+      finding: () => `With region ${reveal} shown, the heads disagree more in B at almost the same mean.`,
     };
   }
 
@@ -895,7 +895,7 @@
       const sides = ["A", "B"];
       const comparisonButtons = Object.fromEntries(sides.map((side) => {
         const control = button(side);
-        control.addEventListener("click", () => selectInput(side));
+        control.addEventListener("click", () => keepInPlace(control, () => selectInput(side)));
         return [side, control];
       }));
       comparisonSwitches.append(...Object.values(comparisonButtons));
@@ -966,7 +966,7 @@
         const control = button(name, "measure-button");
         const label = name === "P" ? "Mean probability (P)" : scoreNames[name];
         control.setAttribute("aria-label", `Explain ${label}`);
-        control.addEventListener("click", () => chooseMeasure(name));
+        control.addEventListener("click", () => keepInPlace(control, () => chooseMeasure(name)));
         return [name, control];
       });
       measureOptions.append(...measureButtons.map(([, control]) => control));
@@ -1016,7 +1016,7 @@
         const available = game.methods[methodField.select.value];
         const labels = Object.keys(available);
         targetHelp.hidden = labels.length === 1;
-        targetHelp.textContent = "Each percentage estimates whether one object is present in the visible regions. Several can be present, so the percentages can add up to more than 100%.";
+        targetHelp.textContent = "Using the visible regions, the model estimates how likely each object is to be in the image. Several can be present, so the percentages can add up to more than 100%.";
         if (labels.length !== targetControls.size || labels.some((label) => !targetControls.has(label))) {
           targetControls = new Map(labels.map((label) => {
             const control = button("", "target-button");
@@ -1318,12 +1318,16 @@
           ? `${contribution(values[3] - values[1] - values[2] + values[0], measure)}\u00a0${unit(measure)}`
           : null;
         const effect = local ? `${expression}: ${local}.` : expression;
+        const context = [...selections[0][1]].sort((a, b) => a - b);
+        const fixed = context.length
+          ? `All four inputs also show ${context.length === 1 ? "region" : "regions"} ${context.join(", ")}.`
+          : "All other regions stay hidden.";
         if (state.guide?.pair && local) {
           scopeNote.textContent = `Interaction with no other regions: ${local}. The map averages across contexts.`;
         }
         contrast.replaceChildren(
           element("h4", "", comparing() ? `Local pair comparison · editing ${state.active}` : "Local pair comparison"),
-          element("p", "help", `Keep the same context in all four inputs. ${describeVisible(selections[0][1], players.length)} with neither region selected.`),
+          element("p", "help", `Choose an input below to change regions ${state.focus} and ${state.partner}. ${fixed}`),
           actions,
           element("p", "", effect),
           element("p", "help", "This difference uses the current context. k-SII summarizes the interaction across the game."),
@@ -1498,12 +1502,12 @@
       const displayRmse = measure === "P" ? 100 * rmse : rmse;
       list.append(element(
         "li", "",
-        `Budget ${budget}, seed ${seed}: RMSE ${displayRmse.toPrecision(3)} ${unit(measure)}, sign agreement for the five largest reference terms ${formatProbability(signAgreement)}`,
+        `Budget ${budget}, seed ${seed}: RMSE ${displayRmse.toPrecision(3)} ${unit(measure)}, sign agreement for the five largest reference terms by magnitude ${formatProbability(signAgreement)}`,
       ));
     }
     const reference = game.exact
       ? "Deviations from the exact explanation."
-      : "Stability relative to the estimate at the largest budget with seed 0.";
+      : "The reference is the largest-budget estimate with seed 0. Its exact error is unknown.";
     details.append(
       summary, list,
       element("p", "help", `${reference} This compares explanations of a fixed score.`),
@@ -1640,7 +1644,7 @@
         ? `With limited coverage, all ${ensembleBefore.members[index].length} heads give Guitar a probability above 50%. The verified label is no guitar.`
         : "";
       observation.textContent = corrected && moreDisagreement && note
-        ? `${note} Broader coverage corrects the prediction at the 50% cutoff, and EU rises on this image.`
+        ? `${note} Broader coverage corrects the prediction at the 50% cutoff. EU rises for this image in this run. Compare the group averages below.`
         : note;
       observation.hidden = !observation.textContent;
       updatePredictionDetails();

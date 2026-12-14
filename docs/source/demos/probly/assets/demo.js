@@ -386,6 +386,13 @@
     return measure === "P" ? formatProbability(value) : formatNats(value);
   }
 
+  function mapScope(exact, { pairs = false, localContrast = false } = {}) {
+    const mapName = pairs ? "pair map" : "map";
+    const combinations = exact ? "all" : "the same sampled";
+    const scores = localContrast ? "Scores and the local contrast below" : "Scores";
+    return `${scores} follow your selection. The ${mapName} stays fixed because it uses ${combinations} region combinations.`;
+  }
+
   function scoreTable(reference, current, active, difference) {
     const table = element("table", "score-table");
     table.setAttribute("aria-label", "Compare prediction scores");
@@ -519,7 +526,7 @@
     return {
       scene: home.scene, layout: home.layout, label: home.label, method: home.method,
       before: home.before, after: home.after,
-      inputs: [`Region ${reveal} hidden`, `Region ${reveal} shown`], measure: "EU",
+      inputs: [`Region\u00a0${reveal} hidden`, `Region\u00a0${reveal} shown`], measure: "EU",
     };
   }
 
@@ -793,7 +800,8 @@
       const evaluationStatus = element("div", "controls");
       evaluationStatus.append(predictionStatus, retryPredictions);
       inputBody.insertBefore(evaluationStatus, comparisonActions);
-      results.append(resultHeading, guideQuestion, scores);
+      const scopeNote = element("p", "map-scope");
+      results.append(resultHeading, guideQuestion, scores, scopeNote);
 
       const details = element("details", "details probly-demo-prediction-details");
       const predictions = element("div", "predictions");
@@ -842,9 +850,6 @@
       mapOptionsFields.append(viewField.field, picker.field, partnerField.field, overlayField);
       mapOptions.append(
         element("summary", "", "Map options"), mapOptionsFields,
-        element("p", "help", game.exact
-          ? "This map summarizes effects over all coalitions. Editing the input changes the prediction scores above."
-          : "This map estimates contributions from sampled coalitions. Editing the input changes the model predictions above."),
         element("p", "help", "Blue marks a negative contribution. Red marks a positive contribution."),
         element("p", "help", "Turn off Image overlay to compare solid contribution colors."),
       );
@@ -1056,9 +1061,10 @@
         const indexName = pairs ? "Pairwise k-SII" : "Shapley values";
         const title = game.exact ? indexName : `Estimated ${pairs ? "pairwise k-SII" : indexName}`;
         heading.textContent = title;
+        scopeNote.textContent = mapScope(game.exact, { pairs, localContrast: pairs && canChooseRegions });
         const id = pairs ? partner : focus;
         const region = pairs ? `Regions ${focus} + ${id}` : `Region ${id}`;
-        mapPreview.textContent = `${region}: ${contribution(values[id], measure)} ${unit(measure)}`;
+        mapPreview.textContent = `${region}: ${contribution(values[id], measure)}\u00a0${unit(measure)}`;
         scoreMap.frame.setAttribute("role", "img");
         scoreMap.frame.setAttribute("aria-label", `${target} · ${measures[measure]} · ${title}`);
         measureButtons.forEach(([name, control]) => setPressed(control, name === measure));
@@ -1097,7 +1103,7 @@
           ? pairedValues(sample.pairs[measure], players.length, focus)[id]
           : sample.sv[measure][id];
         const label = pairs ? `Regions ${focus} and ${id}` : regionName(game, id);
-        const valueText = value === undefined ? "Select a different partner" : `${contribution(value, measure)} ${unit(measure)}`;
+        const valueText = value === undefined ? "Select a different partner" : `${contribution(value, measure)}\u00a0${unit(measure)}`;
         readout.hidden = pointed === null && (pairs || label === `Region ${id}`);
         readout.textContent = `${pointed === null ? "" : "Preview · "}${label}: ${valueText}`;
       }
@@ -1131,7 +1137,7 @@
         }
         const expression = "Both − first only − second only + neither";
         const effect = values.every(Number.isFinite)
-          ? `${expression}: ${contribution(values[3] - values[1] - values[2] + values[0], measure)} ${unit(measure)}.`
+          ? `${expression}: ${contribution(values[3] - values[1] - values[2] + values[0], measure)}\u00a0${unit(measure)}.`
           : expression;
         contrast.replaceChildren(
           element("h4", "", comparing() ? `Local pair comparison · editing ${state.active}` : "Local pair comparison"),
@@ -1155,9 +1161,13 @@
         renderReadouts();
       }
 
-      function focusComparison() {
-        results.scrollIntoView({ block: "start", behavior: "instant" });
-        const control = comparisonButtons[state.active];
+      function focusInputControls() {
+        const top = toolbar.getBoundingClientRect().top;
+        const margin = parseFloat(getComputedStyle(toolbar).scrollMarginBlockStart);
+        const bottom = Math.max(results.getBoundingClientRect().bottom, sketch.frame.getBoundingClientRect().bottom);
+        const anchor = bottom - top + margin <= window.innerHeight ? toolbar : results;
+        anchor.scrollIntoView({ block: "start", behavior: "instant" });
+        const control = comparing() ? comparisonButtons[state.active] : startComparison;
         const bounds = control.getBoundingClientRect();
         (bounds.bottom <= window.innerHeight ? control : resultHeading).focus({ preventScroll: true });
       }
@@ -1218,11 +1228,11 @@
       startComparison.addEventListener("click", () => {
         state.masks.B = [...state.masks.A];
         selectInput("B");
-        focusComparison();
+        focusInputControls();
       });
       leaveGuide.addEventListener("click", () => {
         clearGuide();
-        comparisonButtons[state.active].focus();
+        focusInputControls();
         announcement.textContent = "Guide closed. Both comparison inputs kept.";
       });
       exit.addEventListener("click", () => {
@@ -1230,7 +1240,7 @@
         state.masks.B = null;
         state.guide = null;
         selectInput("A");
-        startComparison.focus();
+        focusInputControls();
         announcement.textContent = "Comparison ended. Visible regions unchanged.";
       });
       retryPredictions.addEventListener("click", () => {
@@ -1273,7 +1283,7 @@
         }
         updateVisible();
         renderExplanation();
-        if (firstRender && guided) focusComparison();
+        if (firstRender && guided) focusInputControls();
         firstRender = false;
       };
     }
@@ -1336,9 +1346,10 @@
     const results = element("div", "results");
     const scores = element("div");
     results.append(
-      element("h3", "pane-heading", `${label} predictions for visible regions`),
-      element("p", "caption", `Verified absent in the full image · training seed ${evaluation.sample_seed}`),
+      element("h3", "pane-heading", `${label} predictions`),
+      element("p", "caption", `Verified absent in the full image · Seed ${evaluation.sample_seed}`),
       scores,
+      element("p", "map-scope", mapScope(game.exact)),
     );
 
     const input = element("section", "stack probly-demo-input-pane");

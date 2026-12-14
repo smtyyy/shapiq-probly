@@ -510,7 +510,14 @@
 
 .probly-demo-results {
   grid-template-columns: minmax(0, 1fr);
-  scroll-margin-block-start: 5.5rem;
+}
+
+/* Leave space for the documentation header and its back-to-top link. */
+.probly-demo,
+.probly-demo :is(button, select, summary, input, a),
+.probly-demo-toolbar,
+.probly-demo-results {
+  scroll-margin-block-start: 6rem;
 }
 
 .probly-demo-toolbar {
@@ -794,6 +801,10 @@
 }
 
 @container (max-width: 24rem) {
+  .probly-demo-results {
+    gap: 0.4rem;
+  }
+
   .probly-demo-map .probly-demo-marker {
     min-width: 1.05rem;
     height: 1.05rem;

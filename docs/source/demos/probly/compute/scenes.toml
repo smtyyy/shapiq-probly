@@ -1,0 +1,123 @@
+[encoder]
+model = "google/vit-base-patch32-384"
+revision = "d285164d04ed60526ea1b462ba8cc7afbe53a31b"
+labels = ["Dog", "Guitar", "Hat", "Lamp"]
+headFingerprint = "ed404a37e6f8d178e332af5965096861c6d3b0d931eaa82f95769ec92068c9c5"
+dataManifestSha256 = "34137b27b3c26567191c71709220b74151f2b4bea153d119013184801c7365c6"
+headSeeds = [0, 1, 2]
+dropoutSeed = 17
+dropoutDraws = 32
+
+[scenes.garage]
+title = "Garage Solo"
+image = "garage.png"
+alt = "A dog in a sombrero holds an electric guitar in a garage."
+credit = "AI-generated with ImageGen"
+source = ""
+license = ""
+truth = { Dog = 1, Guitar = 1, Hat = 1, Lamp = 1 }
+names = [
+  "Lamp", "Hat", "Face", "Jacket", "Foreground paw", "Guitar body",
+  "Guitar neck", "Paw on the neck", "Legs", "Stool", "Garage wall", "Doorway and sky",
+]
+parts = [
+  "000111111BBB",
+  "001111111BBB",
+  "0A111222BBBB",
+  "AA113222BBBB",
+  "AAA3333BB666",
+  "AA333346666B",
+  "AA33455677BB",
+  "AA3555577BBB",
+  "AA355588BBBB",
+  "AA85588BBBBB",
+  "AA89999BBBBB",
+  "AA99999BBBBB",
+]
+presets = { "Head and hat" = [1, 2], "Guitar and fretting paw" = [5, 6, 7], "Garage background" = [0, 10, 11] }
+
+[scenes.street-dog]
+title = "Dog among pedestrians"
+image = "street-dog.png"
+alt = "A dog stands closer to the camera than the pedestrians behind it."
+credit = "Fundraiser by Ding Yuin Shan"
+source = "https://www.flickr.com/photos/90461913@N00/6987465399"
+license = "https://creativecommons.org/licenses/by/2.0/"
+truth = { Dog = 1, Guitar = 0 }
+names = [
+  "Dog's face", "Dog's chest", "Dog's body", "Path by the dog", "Left pedestrians",
+  "Right pedestrians", "Sky", "Trees", "Background figures", "Architecture",
+  "Left sidewalk", "Right sidewalk",
+]
+parts = [
+  "444496667755",
+  "444976667755",
+  "444997668855",
+  "444997788855",
+  "444988888555",
+  "444883338555",
+  "444830038555",
+  "AAA330018BBB",
+  "AAA330011BBB",
+  "AAA322211BBB",
+  "AAA222221BBB",
+  "AA3222221BBB",
+]
+presets = { "Dog, close to the camera" = [0, 1, 2], "Pedestrians and background figures" = [4, 5, 8] }
+
+[scenes.park-guitar]
+title = "Guitarist on a park bench"
+image = "park-guitar.png"
+alt = "A guitarist wearing a blue shirt plays an acoustic guitar on a bench."
+credit = "JasonFemino.DupontCircle.WDC.18sep05 by Elvert Barnes"
+source = "https://www.flickr.com/photos/perspective/44598983"
+license = "https://creativecommons.org/licenses/by/2.0/"
+truth = { Dog = 0, Guitar = 1, Lamp = 0 }
+names = [
+  "Guitar body", "Guitar neck", "Guitar headstock", "Playing hand", "Fretting hand",
+  "Face", "Shirt", "Trousers", "Bench", "Left foliage", "Right background", "Ground",
+]
+parts = [
+  "99665599AAAA",
+  "99665566AA22",
+  "996000614422",
+  "9900331144AA",
+  "9003331664AA",
+  "9000366668AA",
+  "9007666788AA",
+  "9977777888AA",
+  "9977777788AA",
+  "BB77777778BB",
+  "BB77777777BB",
+  "BBB7777777BB",
+]
+presets = { "Instrument and hands" = [0, 1, 2, 3, 4], "Player and surroundings" = [5, 6, 7, 8, 9, 10, 11] }
+
+[scenes.fender-and-staffie]
+title = "Fender and Staffie"
+image = "fender-and-staffie.png"
+alt = "A dark Staffordshire terrier is behind an electric guitar."
+credit = "Fender and Staffie by markhillary"
+source = "https://www.flickr.com/photos/56087830@N00/2652204797"
+license = "https://creativecommons.org/licenses/by/2.0/"
+truth = { Dog = 1, Guitar = 1, Hat = 0, Lamp = 0 }
+names = [
+  "Left wall", "Shelf", "Dog's ears", "Dog's face", "Collar",
+  "Dog's body", "Guitar body edge", "Pickguard", "Pickups and strings",
+  "Guitar neck", "Floor", "Right furniture",
+]
+parts = [
+  "00111110BBBB",
+  "0011122333BB",
+  "00002223333B",
+  "0000255333BB",
+  "0000554445BB",
+  "0000555555BB",
+  "6666555556AB",
+  "666666789999",
+  "66687778899A",
+  "6668777776AA",
+  "666777776AAA",
+  "66666666AAAA",
+]
+presets = { "Dog's face and body" = [2, 3, 4, 5], "Electric guitar" = [6, 7, 8, 9] }

@@ -33,3 +33,56 @@ seed and condition with [the published report](../assets/coverage-study.json). T
 also identify the input manifest and prediction archive by SHA-256. A fresh run on
 another backend may yield different floating-point results. To keep an earlier run,
 pass a separate `--output` directory.
+
+## Fit four independent label predictions per head
+
+Use one working directory per fit. Keep local results, caches, downloaded images and
+weights out of Git. The canonical images and their credits are in [the scene
+configuration](scenes.toml) and the coverage report. The training code excludes these
+images by source and perceptual hash, including in a replay of a prepared split.
+
+```sh
+compute=docs/source/demos/probly/compute
+run_dir="$compute/results"
+uv run --no-sync python "$compute/train_heads.py" --output "$run_dir"
+```
+
+This step can download several GB of Open Images annotations, metadata and images.
+Use `--annotations` for an existing annotation cache and `--reuse-images` for another
+cache organized as `SPLIT/ID.jpg`. Use `--prepared-data PATH/TO/training-data.json` to
+repeat a saved selection with its original images. The selection step checks image
+IDs, source URLs, original checksums and near duplicates across splits. Unknown
+targets are masked in both training and evaluation. Each of three independently
+initialized heads is selected by validation log loss. The held-out report covers
+the ensemble and MC dropout on the first trained head.
+
+The script writes `heads-four-label.pt`, `training-data.json` and `training-report.json`.
+Compare the report with [the published metrics and IDs](../assets/training.json).
+If the model fingerprint or training manifest changed, copy `scenes.toml` to the new
+working directory. Set `encoder.headFingerprint` and `encoder.dataManifestSha256`
+from `head_fingerprint` and `training_manifest_sha256` in the report. Use that copy as
+the configuration for all subsequent steps.
+
+## Record per-member predictions
+
+```sh
+config="$compute/scenes.toml"
+uv run --no-sync python "$compute/capture.py" \
+  --heads "$run_dir/heads-four-label.pt" --config "$config" --output "$run_dir" \
+  --gallery-directory "$run_dir/gallery"
+```
+
+For a quick check, add `--scene garage --layout grid` and compare the resulting
+`gallery/garage_solo_predictions.npz` and provenance with the gallery inputs under
+`examples/applications/data/`. For a full run omit both filters. The 12 named regions
+per scene group native tokens according to `scenes.toml`. A hidden token is removed
+before attention. The empty coalition keeps the class token. For the 36-player Garage
+game the script records the union of the seeded KernelSHAP and KernelSHAP-IQ queries
+and the four example masks. It reuses ViT features for all labels and samples. Use
+`--feature-dir` to point to a compatible feature cache and `--features-only` without
+`--heads` or `--gallery-directory` to populate it ahead of training.
+
+The archives store Boolean rows ordered by coalition ID with region 0 as the high bit.
+Probabilities have axes (member or dropout draw, row, label) in the order Dog, Guitar,
+Hat and Lamp. The ensemble evaluates three trained heads. The 32 dropout draws reuse
+the trained first head and the same random seed for each input.

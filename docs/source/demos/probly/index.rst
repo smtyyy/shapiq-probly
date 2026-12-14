@@ -3,8 +3,8 @@ Explaining Predictive Uncertainty
 
 .. rst-class:: shapiq-examples-lead
 
-Choose a prediction and change which regions the model sees in *Garage Solo*.
-Open **Image and layout** to explore the other scenes.
+Choose a prediction and change which regions the model sees in *Garage Solo*. Use
+**Try a question** for a guided comparison or open **Image and layout** to explore other scenes.
 
 .. _probly-image-explorer:
 
@@ -13,10 +13,26 @@ Open **Image and layout** to explore the other scenes.
    :fallback: demos/probly/garage.png
    :alt: A dog wearing a sombrero holds an electric guitar under a lamp in a garage.
 
+Compare two inputs
+------------------
+
+Choose **Compare inputs** beside the image to use the current selection as A. B starts with the
+same visible regions and is selected for editing. Switch between **A** and **B** to edit each
+input separately. The prediction table keeps A on the left and shows the change from A to B
+(B minus A), whichever input you are editing. Both inputs use the selected target and model.
+
+A guided question starts with two prepared inputs. Switching between A and B lets you answer the
+question with those inputs. Editing a mask or changing the target, model or explanation switches
+to the regular A/B controls. **Leave guide** does the same without an edit. Both masks and the
+table stay in place. Choose the question again to reload its original inputs.
+
 Select regions on the image or use the numbered buttons under **Input options**.
-The 3×3 and named-region layouts have saved predictions for every selection.
-In the 6×6 layout choose one of four measured inputs. Its global maps are estimated.
-Local pair contrasts are available only in the exhaustive games.
+For Garage Solo in the 6×6 layout, choose one of four measured inputs. The global maps
+show estimated contributions. Local pair contrasts require additional measurements and
+are available only in the exhaustive games.
+The 3×3 and named-region layouts already have saved predictions for every selection.
+**Exit comparison** keeps the visible regions of the input you are editing. Changing the image or
+region layout starts a new input because the region definitions change.
 
 What you see
 ------------
@@ -61,6 +77,35 @@ k-SII. These global maps stay fixed when the input changes. The model predicts f
 selected mask and the checks beneath the explanation show how estimates vary with budget
 and seed. The grouping determines the players in each game, so
 changing the grouping also changes the attribution.
+
+.. _probly-training-coverage:
+
+Training coverage
+-----------------
+
+Does the training data cover examples that resemble this one? The coverage comparison shows
+the predictions on a verified photograph of a violin without a guitar. Both ensembles use
+the same frozen backbone and training set size. The limited set includes verified guitar
+negatives featuring other instruments, such as drums and pianos. The broader set swaps
+those images for verified guitar negatives featuring violins and cellos.
+
+.. shapiq-demo:: probly
+   :step: coverage
+   :fallback: demos/probly/violin.png
+   :alt: A musician holds a violin and bow.
+
+The predictions and their uncertainty can both change when the training data changes. The
+held-out results describe the two test groups across paired training runs. The ordinary
+test images form a separate group from the held-out violins and cellos.
+
+Choose regions on the image or under **Input options** to change the input for both
+ensembles together. Use **Explain coverage** directly above the map to explain either
+ensemble or their difference.
+In the difference map, the game value is the epistemic score with limited coverage minus
+the score with broader coverage, for the same coalition. Each contribution explains part
+of the change from the empty coalition to the whole image in this difference.
+
+:ref:`Back to the image explorer <probly-image-explorer>`.
 
 How it was computed
 -------------------
@@ -110,4 +155,4 @@ The :ref:`Garage Solo example <probly-guitar-dog-example>` shows the Python work
 model predictions. The :ref:`probly API guide <games-probly>` explains how to pass a different
 representer or uncertainty measure to the same game interface.
 The :download:`computation guide <compute/README.md>` documents how to reproduce this demo's
-predictions and browser data.
+predictions, data files, and coverage comparison.

@@ -183,6 +183,32 @@ Explaining Vision-Language Models
    with ProxySHAP :cite:p:`Thies.2026`. :doc:`More about this demo <demos/fixlip/index>`.
 
 
+Explaining Predictive Uncertainty
+---------------------------------
+
+Choose a prediction and click numbered regions to change what the model sees. Compare how
+uncertain its individual predictions are and how much they disagree.
+
+.. shapiq-demo:: probly
+   :step: home
+   :fallback: demos/probly/garage.png
+   :alt: A dog wearing a sombrero holds an electric guitar under a lamp in a garage.
+
+``probly`` separates the two sources of uncertainty. ``shapiq`` explains which regions contribute
+to either quantity. :doc:`Try the guided questions and read the full demo <demos/probly/index>`.
+
+.. dropdown:: Compare models with different training coverage
+
+   Both ensembles see the same photograph of a violin without a guitar. Compare their predictions
+   and see how their training data changes the result.
+   :ref:`About the training coverage comparison <probly-training-coverage>`.
+
+   .. shapiq-demo:: probly
+      :step: coverage
+      :fallback: demos/probly/violin.png
+      :alt: A musician holds a violin and bow.
+
+
 What's Inside
 -------------
 

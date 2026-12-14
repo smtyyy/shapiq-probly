@@ -21,6 +21,7 @@ from typing import (
 import numpy as np
 import torch
 from experiments._shared.oxford import OxfordTraining, train_head
+from experiments._shared.regions import all_coalitions, coalition_rows
 from experiments._shared.runtime import (
     HeadCheckpoint,
     RuntimeInfo,
@@ -39,8 +40,8 @@ from probly.metrics import (
     log_loss_per_instance,
     zero_one_loss_per_instance,
 )
-from probly.representer import representer
-from probly.transformation import ensemble, subensemble
+from probly.representer import Sampler, representer
+from probly.transformation import cast, ensemble, subensemble
 from torch import nn
 from torchvision.models import VGG16_Weights, vgg16
 from torchvision.transforms import (
@@ -48,24 +49,33 @@ from torchvision.transforms import (
     functional as vision_functions,
 )
 
+from shapiq_games.vision import get_superpixels, grid_regions
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
     from pathlib import Path
 
     from experiments._shared.oxford import PreparedData, Split, TensorRepresenter
 
+    from shapiq.typing import CoalitionMatrix
+    from shapiq_games.probly import ImageProblyGame
 
 Condition = Literal["full", "scarce"]
-Method = Literal["ensemble"]
+Method = Literal["ensemble", "mc_dropout"]
+RegionMode = Literal["grid", "trimap", "superpixels"]
 RGBImage = NDArray[np.uint8]
+SUPERPIXEL_TARGET = 9
+_TRIMAP_NAMES = {1: "Pet", 2: "Background", 3: "Unclassified"}
 
 
 @dataclass(frozen=True)
 class Config(OxfordTraining):
     """Research settings; scientific and runtime cache identities are kept separate."""
 
+    n_images: int = 3
     scarce_per_class: int = 20
     subset_seed: int = 10
+    mc_samples: int = 64
     feature_batch_size: int = 4
     feature_device: str = "auto"
 
@@ -94,7 +104,7 @@ class TrainingSettings(TypedDict):
 
 
 class TrainingIdentity(TypedDict):
-    """Scientific identity independent of reporting and encoder placement."""
+    """Scientific identity independent of plotting, MC sampling, and encoder placement."""
 
     schema: int
     config: TrainingSettings
@@ -116,6 +126,7 @@ class FittedCondition(TypedDict):
 
     subensemble: nn.ModuleList
     heads: nn.ModuleList
+    mc_head: nn.Sequential
     record: ConditionRecord
     representers: dict[Method, TensorRepresenter]
 
@@ -124,6 +135,7 @@ class CacheContents(TypedDict, total=False):
     """Tensor and checkpoint fields allowed in the experiment's weights-only caches."""
 
     features: torch.Tensor
+    coalitions: torch.Tensor
     heads: list[HeadCheckpoint]
 
 
@@ -179,6 +191,12 @@ class _TorchEnsembleFactory(Protocol):
     ) -> nn.ModuleList: ...
 
 
+class _TorchCastFactory(Protocol):
+    def __call__(
+        self, base: nn.Sequential, *, predictor_type: Literal["logit_classifier"]
+    ) -> nn.Sequential: ...
+
+
 # These documented runtime signatures are narrower than third-party annotations: torchvision's
 # functional transforms accept PIL images, and probly's decorator adds predictor_type while its
 # Torch dispatch returns real ModuleLists. Keep those bridges at the external API boundary.
@@ -186,6 +204,7 @@ _resize_pil = type_cast("_ResizePIL", vision_functions.resize)
 _center_crop_pil = type_cast("_CenterCropPIL", vision_functions.center_crop)
 _torch_subensemble = type_cast("_TorchSubensembleFactory", subensemble)
 _torch_ensemble = type_cast("_TorchEnsembleFactory", ensemble)
+_torch_cast = type_cast("_TorchCastFactory", cast)
 
 
 def _check_encoder_ready(encoder: nn.Module, device: str, batch_size: int) -> None:
@@ -277,14 +296,14 @@ def load_encoder(
     return prepare_encoder(model, config, selected_device=selected_device)
 
 
-def _crop_pil(image: Image.Image) -> Image.Image:
-    """Apply the VGG spatial geometry, with the pretrained image transform."""
+def _crop_pil(image: Image.Image, *, labels: bool = False) -> Image.Image:
+    """Apply the VGG spatial geometry, preserving discrete annotation labels."""
     transform = VGG16_Weights.IMAGENET1K_V1.transforms()
     resized = _resize_pil(
         image,
         transform.resize_size,
-        interpolation=transform.interpolation,
-        antialias=transform.antialias,
+        interpolation=InterpolationMode.NEAREST if labels else transform.interpolation,
+        antialias=True if labels else transform.antialias,
     )
     return _center_crop_pil(resized, transform.crop_size)
 
@@ -292,6 +311,45 @@ def _crop_pil(image: Image.Image) -> Image.Image:
 def crop_image(image: Image.Image) -> RGBImage:
     """Apply the VGG weights' PIL spatial transform once, before coalition masking."""
     return np.asarray(_crop_pil(image.convert("RGB")), dtype=np.uint8).copy()
+
+
+def image_regions(
+    image: Image.Image,
+    crop: RGBImage,
+    *,
+    mode: RegionMode,
+    data_root: Path,
+    image_id: str,
+) -> tuple[NDArray[np.intp], tuple[str, ...]]:
+    """Return a player ID per pixel and the names in player order."""
+    if mode == "grid":
+        labels = grid_regions(*crop.shape[:2], rows=3, cols=3)
+    elif mode == "superpixels":
+        labels = get_superpixels(crop, n_segments=SUPERPIXEL_TARGET)
+    elif mode == "trimap":
+        path = data_root / "oxford-iiit-pet" / "annotations" / "trimaps" / f"{image_id}.png"
+        if not path.is_file():
+            msg = f"Oxford trimap for {image_id} is missing at {path}. Check DATA_ROOT."
+            raise FileNotFoundError(msg)
+        with Image.open(path) as mask:
+            if mask.size != image.size or mask.mode not in {"L", "P"}:
+                msg = f"Oxford trimap for {image_id} must be a label image matching {image.size}."
+                raise ValueError(msg)
+            labels = np.asarray(_crop_pil(mask, labels=True))
+        if labels.shape != crop.shape[:2] or not np.isin(labels, tuple(_TRIMAP_NAMES)).all():
+            msg = f"Oxford trimap for {image_id} must match the crop and use labels 1, 2, and 3."
+            raise ValueError(msg)
+    else:
+        msg = f"Unknown region mode {mode!r}. Use 'grid', 'trimap', or 'superpixels'."
+        raise ValueError(msg)
+
+    present, player_ids = np.unique(labels.ravel(), return_inverse=True)
+    names = (
+        tuple(_TRIMAP_NAMES[int(label)] for label in present)
+        if mode == "trimap"
+        else tuple(f"Region {player}" for player in range(len(present)))
+    )
+    return player_ids.reshape(labels.shape), names
 
 
 def encode_crops(
@@ -423,7 +481,7 @@ def new_head(seed: int, config: Config) -> nn.Sequential:
 def training_identity(
     config: Config, train_ids: list[str], validation_ids: list[str], feature_digest: str
 ) -> TrainingIdentity:
-    """Separate head training from feature placement, validation reporting, and runtime settings."""
+    """Separate head training from feature placement, display choices, and MC sample count."""
     versions = package_versions()
     return {
         "schema": 2,
@@ -539,12 +597,21 @@ def fitted_conditions(
             head.load_state_dict(fitted["state"])
         model.eval()
         heads.double().cpu().eval()
+        mc_head = _torch_cast(
+            new_head(config.head_seeds[0], config), predictor_type="logit_classifier"
+        )
+        mc_head.load_state_dict(record["heads"][0]["state"])
+        mc_head.double().cpu().eval()
         results[name] = {
             "subensemble": model,
             "heads": heads,
+            "mc_head": mc_head,
             "record": record,
             "representers": {
                 "ensemble": type_cast("TensorRepresenter", representer(heads)),
+                "mc_dropout": type_cast(
+                    "TensorRepresenter", Sampler(mc_head, num_samples=config.mc_samples)
+                ),
             },
         }
     return results
@@ -581,3 +648,51 @@ def validation_scores(
         msg = "Non-finite ensemble validation metric."
         raise ValueError(msg)
     return scores
+
+
+def cached_coalition_features(
+    topic: Path,
+    image_game: ImageProblyGame,
+    image_id: str,
+    encoder: nn.Module,
+    config: Config,
+    *,
+    output_dir: Path | None = None,
+) -> tuple[CoalitionMatrix, torch.Tensor, Callable[[CoalitionMatrix], torch.Tensor]]:
+    """Share a single encoded coalition table across models, uncertainty outputs, and plots."""
+    n = image_game.n_players
+    coalitions = all_coalitions(n)
+    manifest: dict[str, object] = {
+        "schema": 3,
+        "image_id": image_id,
+        "image": digest(torch.from_numpy(image_game.image.copy())),
+        "regions": digest(torch.from_numpy(image_game.regions.copy())),
+        "masked_reference": digest(torch.from_numpy(image_game.masked_image(coalitions[0]))),
+        "runtime": _feature_runtime(encoder, config),
+        "versions": {name: version(name) for name in ("torch", "torchvision", "Pillow", "shapiq")},
+        "weights": str(VGG16_Weights.IMAGENET1K_V1),
+    }
+    payload = cached(
+        (topic / "outputs" if output_dir is None else output_dir)
+        / f"{image_id}_coalition_features.pt",
+        manifest,
+        lambda: {
+            "coalitions": torch.from_numpy(coalitions),
+            "features": encode_crops(
+                encoder,
+                (image_game.masked_image(row) for row in coalitions),
+                config.feature_batch_size,
+            ),
+        },
+    )
+    np.testing.assert_array_equal(payload["coalitions"].numpy(), coalitions)
+    table = payload["features"]
+    if table.shape != (2**n, 4096) or not torch.isfinite(table).all():
+        msg = "Invalid coalition feature cache."
+        raise ValueError(msg)
+
+    def inputs(query: CoalitionMatrix) -> torch.Tensor:
+        indices = coalition_rows(query)
+        return table[indices].double()
+
+    return coalitions, table, inputs

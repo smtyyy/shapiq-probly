@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
+from PIL import Image
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("torchvision")
@@ -20,10 +21,70 @@ pytest.importorskip("probly")
 from experiments._shared.oxford import SPLITS, prepare_data  # noqa: E402
 from experiments.oxford_pets_uncertainty import helpers  # noqa: E402
 
+from shapiq_games.probly import ImageProblyGame, ProblyPredictor  # noqa: E402
+
 if TYPE_CHECKING:
     from pathlib import Path
 
     from experiments._shared.oxford import PreparedData, Split
+
+
+def _write_trimap(root, array):
+    folder = root / "oxford-iiit-pet" / "annotations" / "trimaps"
+    folder.mkdir(parents=True)
+    Image.fromarray(array).save(folder / "pet.png")
+
+
+def test_trimap_crop_keeps_alignment_and_compacts_remaining_labels(tmp_path):
+    mask = np.full((320, 640), 3, dtype=np.uint8)
+    mask[:, :320] = 1
+    mask[:, :150] = 2  # This strip is outside the center crop.
+    image = Image.fromarray(
+        np.repeat(np.where(mask == 1, 255, 0).astype(np.uint8)[..., None], 3, axis=2)
+    )
+    _write_trimap(tmp_path, mask)
+
+    crop = helpers.crop_image(image)
+    regions, names = helpers.image_regions(
+        image, crop, mode="trimap", data_root=tmp_path, image_id="pet"
+    )
+
+    assert names == ("Pet", "Unclassified")
+    assert regions.shape == (224, 224)
+    np.testing.assert_array_equal(regions[:, :112], 0)
+    np.testing.assert_array_equal(regions[:, 112:], 1)
+    np.testing.assert_array_equal(regions, crop[..., 0] < 128)
+
+
+def test_single_background_label_defines_one_player(tmp_path):
+    image = Image.new("RGB", (224, 224))
+    _write_trimap(tmp_path, np.full((224, 224), 2, dtype=np.uint8))
+
+    regions, names = helpers.image_regions(
+        image, helpers.crop_image(image), mode="trimap", data_root=tmp_path, image_id="pet"
+    )
+
+    assert names == ("Background",)
+    np.testing.assert_array_equal(regions, 0)
+
+
+def test_superpixels_keep_actual_count_with_contiguous_ids(monkeypatch, tmp_path):
+    image = Image.new("RGB", (224, 224))
+    crop = helpers.crop_image(image)
+
+    def get_two_segments(input_image, n_segments):
+        assert input_image is crop
+        assert n_segments == 9
+        return np.tile(np.repeat([1, 3], 112), (224, 1))
+
+    monkeypatch.setattr(helpers, "get_superpixels", get_two_segments)
+    regions, names = helpers.image_regions(
+        image, crop, mode="superpixels", data_root=tmp_path, image_id="pet"
+    )
+
+    assert names == ("Region 0", "Region 1")
+    np.testing.assert_array_equal(regions[:, :112], 0)
+    np.testing.assert_array_equal(regions[:, 112:], 1)
 
 
 class TinyEncoder(torch.nn.Module):
@@ -311,10 +372,38 @@ def test_external_features_require_float32(tmp_path: Path, prepared_data: Prepar
     torch.testing.assert_close(features["trainval"], trainval["features"])
 
 
+def test_coalition_cache_reuses_identical_fill_and_reencodes_changed_fill(monkeypatch, tmp_path):
+    image = np.full((2, 2, 3), 255, dtype=np.uint8)
+    regions = np.zeros((2, 2), dtype=int)
+    predictor = ProblyPredictor(
+        lambda rows: rows,
+        output="brightness",
+        quantifier=lambda rows: {"brightness": rows.mean(axis=(1, 2, 3))},
+    )
+    encoder = TinyEncoder().float()
+    config = helpers.Config(feature_device="cpu")
+    encoded: list[tuple[float, ...]] = []
+
+    def encode(_encoder, crops, _batch_size):
+        brightness = tuple(float(crop.mean()) for crop in crops)
+        encoded.append(brightness)
+        return torch.tensor(brightness, dtype=torch.float32)[:, None].repeat(1, 4096)
+
+    monkeypatch.setattr(helpers, "encode_crops", encode)
+    for fill, expected in (("black", 0.0), ("black", 0.0), ("mean", 255.0)):
+        game = ImageProblyGame(image, predictor, regions=regions, fill=fill)
+        _, table, _ = helpers.cached_coalition_features(tmp_path, game, "pet", encoder, config)
+        assert table[:, 0].tolist() == [expected, 255.0]
+
+    assert encoded == [(0.0, 255.0), (255.0, 255.0)]
+
+
 def test_runtime_changes_reuse_fitted_heads_but_scientific_changes_retrain(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prepared_data: PreparedData
 ) -> None:
-    config = helpers.Config(head_seeds=(0,), scarce_per_class=1, max_epochs=1, feature_device="cpu")
+    config = helpers.Config(
+        head_seeds=(0,), scarce_per_class=1, mc_samples=2, max_epochs=1, feature_device="cpu"
+    )
     data = prepared_data
     features: helpers.FrozenFeatures = {
         "trainval": torch.zeros((len(data["labels"]["trainval"]), 4096), dtype=torch.float32),
@@ -339,12 +428,15 @@ def test_runtime_changes_reuse_fitted_heads_but_scientific_changes_retrain(
     conditions = helpers.fitted_conditions(tmp_path, data, features, encoder, config)
     assert len(fitted) == 2
     for condition in conditions.values():
-        assert all(
-            parameter.dtype == torch.float64 for parameter in condition["heads"].parameters()
-        )
-        assert all(parameter.device.type == "cpu" for parameter in condition["heads"].parameters())
+        for name in ("heads", "mc_head"):
+            assert all(
+                parameter.dtype == torch.float64 for parameter in condition[name].parameters()
+            )
+            assert all(parameter.device.type == "cpu" for parameter in condition[name].parameters())
 
-    runtime_change = replace(config, feature_device="auto", feature_batch_size=2)
+    runtime_change = replace(
+        config, feature_device="auto", feature_batch_size=2, n_images=7, mc_samples=3
+    )
     # A runtime helper revision belongs in provenance, not the trained model's identity.
     versions = {**versions, "experiment_source": "a different hardware-only helper revision"}
     helpers.fitted_conditions(tmp_path, data, features, encoder, runtime_change)

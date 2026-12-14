@@ -13,6 +13,8 @@
   const methods = {
     ensemble: "Ensemble",
     dropout: "MC dropout",
+    limited: "Limited coverage",
+    covered: "Broader coverage",
   };
   const railNote = "Each dot shows one prediction. The diamond marks their mean.";
   const entropyNote = "The bar stacks AU (within predictions) and EU (between predictions). Its end shows their total.";
@@ -321,6 +323,57 @@
     return measure === "P" ? formatProbability(value) : formatNats(value);
   }
 
+  function scoreTable(reference, current, active, difference) {
+    const table = element("table", "score-table");
+    table.setAttribute("aria-label", "Compare prediction scores");
+    const caption = element("caption", "", difference
+      ? "Entropy in nats. Probability changes in pp. Differences use scores before display rounding."
+      : "Entropy in nats.");
+    const header = element("tr");
+    for (const [label, selected] of [
+      ["Score", false], [reference.label, active === reference.label],
+      [current.label, active === current.label], ...(difference ? [[difference, false]] : []),
+    ]) {
+      const cell = Object.assign(element("th", "", label), { scope: "col" });
+      cell.toggleAttribute("data-current", selected);
+      header.append(cell);
+    }
+    const head = element("thead");
+    head.append(header);
+    const body = element("tbody");
+    const labels = { ...scoreNames, P: "Probability" };
+    for (const measure of Object.keys(measures)) {
+      const result = element("tr");
+      const label = Object.assign(element("th"), { scope: "row" });
+      label.setAttribute("aria-label", labels[measure]);
+      label.append(element("span", "score-label", labels[measure]), element("span", "score-code", measure));
+      result.append(label);
+      const values = [reference, current].map(({ sample, index, label }) => {
+        let value = "—";
+        if (sample) {
+          value = measure === "P"
+            ? scoreValue(sample, index, measure) : sample.scores[measure][index].toFixed(4);
+        }
+        return [value, label === active];
+      });
+      if (difference) {
+        const value = reference.sample && current.sample
+          ? contribution(current.sample.scores[measure][current.index]
+            - reference.sample.scores[measure][reference.index], measure)
+          : "—";
+        values.push([value, false]);
+      }
+      for (const [value, selected] of values) {
+        const cell = element("td", "", value);
+        cell.toggleAttribute("data-current", selected);
+        result.append(cell);
+      }
+      body.append(result);
+    }
+    table.append(caption, head, body);
+    return table;
+  }
+
   function predictionDetails(sample, index, title, label, drawName = "Head") {
     const { P, AU, EU, TU } = sample.scores;
     const members = sample.members[index];
@@ -398,12 +451,52 @@
     return values;
   }
 
-  function renderExplorer(root, data) {
+  function openingGuide(home) {
+    const reveal = home.after.find((id) => !home.before.includes(id));
+    return {
+      scene: home.scene, layout: home.layout, label: home.label, method: home.method,
+      before: home.before, after: home.after,
+      inputs: [`Region ${reveal} hidden`, `Region ${reveal} shown`], measure: "EU",
+    };
+  }
+
+  function explorerGuides(home) {
+    const named = { scene: home.scene, layout: "parts", label: "Guitar", method: "ensemble" };
+    return [
+      {
+        question: "P · How does revealing the lamp change its predicted probability?",
+        ...named, measure: "P", label: "Lamp",
+        before: [10, 11], after: [0, 10, 11],
+        inputs: ["Lamp hidden", "Lamp shown"],
+      },
+      {
+        question: "AU · Does more guitar evidence make individual heads more decisive?",
+        ...named, measure: "AU", before: [3, 11], after: [3, 5, 11], inputs: ["Guitar body hidden", "Guitar body shown"],
+      },
+      {
+        question: "EU · Where does model disagreement change?",
+        ...openingGuide(home),
+      },
+      {
+        question: "TU · Can overall uncertainty rise while the heads agree more?",
+        ...named, measure: "TU", before: [2, 9], after: [2, 5, 9], inputs: ["Guitar body hidden", "Guitar body shown"],
+      },
+      {
+        question: "Pairs · How do the guitar body and neck work together?",
+        ...named, measure: "P", before: [], after: [5, 6], inputs: ["Neither region shown", "Both regions shown"],
+        pair: [5, 6],
+      },
+    ];
+  }
+
+  function renderExplorer(root, data, detailed) {
     const home = data.home;
     const initialTarget = home.defaultLabel ?? "Dog";
     const sceneField = selectField("Image");
     const layoutField = selectField("Regions");
     const methodField = selectField("Model sample");
+    const reset = button("Reset");
+    reset.setAttribute("aria-label", "Reset explorer");
     const controls = element("div", "controls");
     controls.append(sceneField.field, layoutField.field);
     const settings = element("details", "settings");
@@ -411,7 +504,7 @@
       element("summary", "", "Image and layout"), controls,
       element("p", "help", "Changing the image or region layout starts a new input."),
     );
-    populate(sceneField.select, data.scenes.filter(({ id }) => id !== data.coverage.scene).map(({ id, title }) => [id, title]), home.scene);
+    populate(sceneField.select, data.scenes.map(({ id, title }) => [id, title]), home.scene);
 
     const section = element("section", "section probly-demo-explorer");
     const status = element("p", "caption");
@@ -423,10 +516,35 @@
     targets.setAttribute("role", "group");
     targets.setAttribute("aria-label", "Choose an object to explain");
     const context = element("div", "controls");
-    context.append(methodField.field, settings);
+    context.append(methodField.field, reset, settings);
     const targetHelp = element("p", "presence-help",
       "Each percentage estimates whether that object is present, based on the visible regions. Several objects can be present at once.");
     toolbar.append(targets, context);
+    if (detailed) {
+      const guides = element("details", "guide-menu");
+      const list = element("div", "guide-list");
+      for (const guide of explorerGuides(home)) {
+        const jump = button(guide.question);
+        jump.addEventListener("click", () => {
+          guides.open = false;
+          sceneField.select.value = guide.scene;
+          chooseScene(guide);
+        });
+        list.append(jump);
+      }
+      const coverage = element("a", "", "Coverage · What changes with different training examples?");
+      coverage.href = "#probly-training-coverage";
+      list.append(coverage);
+      guides.append(element("summary", "", "Try a question"), list);
+      section.append(guides);
+    } else {
+      const start = button(`Try the ${home.label} comparison`);
+      start.addEventListener("click", () => {
+        sceneField.select.value = home.scene;
+        chooseScene(openingGuide(home));
+      });
+      context.append(start);
+    }
     section.append(targetHelp, toolbar, status, content, announcement);
     root.append(section);
 
@@ -435,13 +553,22 @@
     let measure = "EU";
     let renderSelection = () => {};
 
-    function chooseScene() {
-      const scene = sceneById(data, sceneField.select.value);
-      populate(layoutField.select, scene.layouts.map(({ id, title }) => [id, title]), scene.layouts[0].id);
-      return chooseLayout();
+    function restoreStart(announce = false) {
+      if (announce) settings.open = false;
+      sceneField.select.value = home.scene;
+      return chooseScene(
+        { layout: home.layout, label: initialTarget, method: home.method, measure: "EU" },
+        announce,
+      );
     }
 
-    async function chooseLayout() {
+    function chooseScene(guide, announceReset = false) {
+      const scene = sceneById(data, sceneField.select.value);
+      populate(layoutField.select, scene.layouts.map(({ id, title }) => [id, title]), guide?.layout);
+      return chooseLayout(guide, announceReset);
+    }
+
+    async function chooseLayout(guide, announceReset = false) {
       const scene = sceneById(data, sceneField.select.value);
       const layout = scene.layouts.find(({ id }) => id === layoutField.select.value);
       const revision = ++sequence;
@@ -455,11 +582,19 @@
       try {
         const game = await requestAsset(root, layout.file);
         if (revision !== sequence) return;
-        populate(methodField.select, Object.keys(game.methods).map((id) => [id, methods[id] ?? id]));
+        const method = guide?.method ?? methodField.select.value;
+        populate(methodField.select, Object.keys(game.methods).map((id) => [id, methods[id] ?? id]), method);
+        const haveLayout = !guide || guide.layout === layout.id;
+        const accepted = haveLayout && (!guide || guide.label in game.methods[methodField.select.value]);
+        status.hidden = haveLayout && accepted;
+        if (!haveLayout) status.textContent = "The region layout for this question is unavailable.";
+        else if (!accepted) status.textContent = `Saved predictions for ${guide.label} are unavailable for this game.`;
+        const preferredLabel = accepted ? guide?.label : target;
+        if (accepted && guide?.measure) measure = guide.measure;
         methodField.select.disabled = false;
-        status.hidden = true;
-        renderSelection = buildViews(scene, layout, game);
-        renderSelection();
+        renderSelection = buildViews(scene, layout, game, accepted ? guide : undefined);
+        renderSelection(preferredLabel);
+        if (announceReset && accepted) announcement.textContent = "Explorer reset.";
       } catch (error) {
         if (revision !== sequence) return;
         if (revision === 1) throw error;
@@ -469,7 +604,7 @@
       }
     }
 
-    function buildViews(scene, layout, game) {
+    function buildViews(scene, layout, game, guide) {
       const players = game.names.map((_, id) => id);
       const row = availableRows(game);
       const presets = game.presets;
@@ -478,12 +613,28 @@
         (sample) => Object.keys(measures).every((name) => sample.pairs?.[name]?.length > 0),
       ));
       const initial = presets.find(({ visible }) => visible.length === players.length) ?? presets[0];
-      const focus = players[0];
+      const guided = guide?.before && row(guide.before) !== undefined && row(guide.after) !== undefined;
+      const revealed = guide?.after?.find((id) => !guide.before.includes(id));
+      const focus = guide?.pair?.[0] ?? revealed ?? players[0];
+      const partner = guide?.pair?.[1] ?? players.find((id) => id !== focus);
       const state = {
-        visible: [...initial.visible], view: "regions", focus, partner: players[1], pointed: null,
+        masks: {
+          A: guided ? [...guide.before] : [...initial.visible],
+          B: guided ? [...guide.after] : null,
+        },
+        active: "A",
+        guide: guided ? guide : null,
+        get visible() {
+          return this.masks[this.active];
+        },
+        view: guide?.pair && hasPairs ? "pairs" : "regions",
+        focus,
+        partner,
+        pointed: null,
       };
       const sameRegions = (a, b) => coalitionKey(a, players.length) === coalitionKey(b, players.length);
       const getSample = () => game.methods[methodField.select.value][target];
+      const comparing = () => state.masks.B !== null;
 
       const workspace = element("div", "workspace");
       const panes = element("div", "panes");
@@ -508,8 +659,24 @@
       const modeNote = element("p", "caption");
       modeNote.hidden = game.exact;
       modeNote.textContent = "Four measured inputs. Global maps are estimated from sampled coalitions.";
+      const comparisonSwitches = element("div", "comparison-switches");
+      comparisonSwitches.setAttribute("role", "group");
+      comparisonSwitches.setAttribute("aria-label", "Comparison inputs");
+      const sides = ["A", "B"];
+      const comparisonButtons = Object.fromEntries(sides.map((side) => {
+        const control = button(side);
+        control.addEventListener("click", () => selectInput(side));
+        return [side, control];
+      }));
+      comparisonSwitches.append(...Object.values(comparisonButtons));
+      const startComparison = button("Compare inputs");
+      const leaveGuide = button("Leave guide");
+      const exit = button("Exit comparison");
+      const comparisonActions = element("div", "comparison-actions");
+      comparisonActions.append(leaveGuide, exit);
       const inputControls = element("div", "pane-controls");
-      inputControls.append(presetsField.field);
+      inputControls.append(startComparison, comparisonSwitches);
+      if (!canChooseRegions) inputControls.append(presetsField.field);
 
       const actions = element("div", "controls");
       const showAll = button("Show all");
@@ -517,6 +684,7 @@
       actions.append(showAll, clearAll);
       const inputTools = element("details", "input-tools");
       inputTools.append(element("summary", "", "Input options"));
+      if (canChooseRegions) inputTools.append(presetsField.field);
       inputTools.append(actions);
       const regionButtons = [];
       if (canChooseRegions) {
@@ -535,23 +703,26 @@
         inputTools.append(element("p", "help", "Toggle a region on the image or with these buttons."), keys);
       }
       const inputBody = element("div", "pane-body");
-      inputBody.append(visibleNote, modeNote, inputTools);
+      inputBody.append(visibleNote, modeNote, comparisonActions, inputTools);
       inputs.append(inputHeading, inputControls, sketch.frame, inputBody);
 
       const results = element("div", "results");
       const resultHeading = element("h3", "pane-heading");
       resultHeading.tabIndex = -1;
       const scores = element("div");
-      results.append(resultHeading, scores);
+      const guideQuestion = element("p", "guide-question");
+      results.append(resultHeading, guideQuestion, scores);
 
       const details = element("details", "details probly-demo-prediction-details");
       const predictions = element("div", "predictions");
       const truth = element("p", "caption");
+      const detailNote = element("p", "help");
       details.append(
         element("summary", "", "Prediction details"), truth,
         element("p", "help", railNote),
         predictions,
         element("p", "help", entropyNote),
+        detailNote,
       );
 
       const explanation = element("section", "stack probly-demo-map-pane");
@@ -646,23 +817,56 @@
         return { sample: game.methods[method][label], index };
       }
 
+      function visibleInputLabel() {
+        const description = describeVisible(state.visible, players.length);
+        return comparing() ? `Editing ${state.active} · ${description}` : description;
+      }
+
       function renderInput() {
         const preset = presets.findIndex(({ visible }) => sameRegions(visible, state.visible));
         presetsField.select.value = preset < 0 ? "" : String(preset);
         sketch.show(state.visible);
-        visibleNote.textContent = describeVisible(state.visible, players.length);
+        visibleNote.textContent = visibleInputLabel();
         regionButtons.forEach((key, id) => setPressed(key, state.visible.includes(id)));
+        renderComparisonControls();
+      }
+
+      function renderComparisonControls() {
+        guideQuestion.hidden = !state.guide?.question;
+        guideQuestion.textContent = state.guide?.question?.split(" · ")[1] ?? "";
+        startComparison.hidden = comparing();
+        comparisonSwitches.hidden = !comparing();
+        comparisonActions.hidden = !comparing();
+        leaveGuide.hidden = state.guide === null;
+        if (comparing()) {
+          for (const [index, side] of sides.entries()) {
+            const control = comparisonButtons[side];
+            const presetLabel = state.guide?.inputs[index] ?? "";
+            const description = presetLabel || (side === "A" ? "Reference" : "Comparison");
+            control.textContent = presetLabel ? `${side} · ${presetLabel}` : side;
+            control.setAttribute("aria-label", `${side} · ${description}`);
+            setPressed(control, side === state.active);
+          }
+        }
       }
 
       function renderPredictions() {
         const method = methodField.select.value;
         resultHeading.textContent = `${target} · ${methods[method] ?? method}`;
-        const { sample, index } = predictionFor(state.visible);
-        const strip = metricList(Object.keys(measures).map(
-          (name) => [scoreNames[name], scoreValue(sample, index, name)],
-        ));
-        strip.classList.add("probly-demo-score-strip");
-        scores.replaceChildren(strip);
+        if (comparing()) {
+          scores.replaceChildren(scoreTable(
+            { label: "A", ...predictionFor(state.masks.A) },
+            { label: "B", ...predictionFor(state.masks.B) },
+            state.active, "B − A",
+          ));
+        } else {
+          const { sample, index } = predictionFor(state.visible);
+          const strip = metricList(Object.keys(measures).map(
+            (name) => [scoreNames[name], scoreValue(sample, index, name)],
+          ));
+          strip.classList.add("probly-demo-score-strip");
+          scores.replaceChildren(strip);
+        }
         renderPredictionDetails();
       }
 
@@ -672,10 +876,24 @@
         const verifiedLabel = scene.truth?.[data.encoder?.labels?.indexOf(target)];
         truth.hidden = verifiedLabel !== 0 && verifiedLabel !== 1;
         truth.textContent = verifiedLabel === 1 ? "Full-image label: present." : "Full-image label: absent.";
-        const expanded = predictions.querySelector(".probly-demo-member-details")?.open;
-        const { sample, index } = predictionFor(state.visible);
-        predictions.replaceChildren(predictionDetails(sample, index, "Current input", target, drawName));
-        predictions.querySelector(".probly-demo-member-details").open = expanded ?? false;
+        const expanded = [...predictions.querySelectorAll(".probly-demo-member-details")].map((item) => item.open);
+        const chart = (visible, title) => {
+          const { sample, index } = predictionFor(visible);
+          return predictionDetails(sample, index, title, target, drawName);
+        };
+        if (!comparing()) {
+          predictions.replaceChildren(chart(state.visible, "Current input"));
+        } else if (sameRegions(state.masks.A, state.masks.B)) {
+          predictions.replaceChildren(chart(state.visible, "A and B · Same visible regions"));
+        } else {
+          predictions.replaceChildren(chart(state.masks.A, "A · Reference"), chart(state.masks.B, "B · Comparison"));
+        }
+        predictions.querySelectorAll(".probly-demo-member-details").forEach((item, index) => {
+          item.open = expanded[index] ?? false;
+        });
+        detailNote.textContent = comparing()
+          ? "Select A or B above the image to edit that input."
+          : "Use Compare inputs to keep a second selection.";
       }
 
       function renderExplanation() {
@@ -766,7 +984,7 @@
           ? `${expression}: ${contribution(values[3] - values[1] - values[2] + values[0], measure)} ${unit(measure)}.`
           : expression;
         contrast.replaceChildren(
-          element("h4", "", "Local pair comparison"),
+          element("h4", "", comparing() ? `Local pair comparison · editing ${state.active}` : "Local pair comparison"),
           element("p", "help", `Keep the same context in all four inputs. ${describeVisible(selections[0][1], players.length)} with neither region selected.`),
           actions,
           element("p", "", effect),
@@ -786,10 +1004,30 @@
         renderReadouts();
       }
 
-      function changeVisible(ids) {
-        state.visible = [...ids];
+      function focusComparison() {
+        results.scrollIntoView({ block: "start", behavior: "instant" });
+        const control = comparisonButtons[state.active];
+        const bounds = control.getBoundingClientRect();
+        (bounds.bottom <= window.innerHeight ? control : resultHeading).focus({ preventScroll: true });
+      }
+
+      function clearGuide() {
+        if (state.guide === null) return;
+        state.guide = null;
+        renderComparisonControls();
+      }
+
+      function selectInput(side) {
+        state.active = side;
         updateVisible();
-        announcement.textContent = describeVisible(state.visible, players.length);
+        announcement.textContent = visibleInputLabel();
+      }
+
+      function changeVisible(ids) {
+        if (!sameRegions(state.visible, ids)) clearGuide();
+        state.masks[state.active] = [...ids];
+        updateVisible();
+        announcement.textContent = visibleInputLabel();
       }
 
       function toggleRegion(id) {
@@ -799,6 +1037,7 @@
       }
 
       function chooseMeasure(nextMeasure) {
+        if (measure !== nextMeasure) clearGuide();
         measure = nextMeasure;
         renderExplanation();
         announcement.textContent = `Explaining ${measures[measure]} for ${target}. ${readout.textContent}`;
@@ -813,6 +1052,7 @@
       function chooseRegion(id) {
         if (state.view === "pairs") {
           if (id !== state.focus && id !== state.partner) {
+            clearGuide();
             state.partner = id;
           }
         } else state.focus = id;
@@ -824,40 +1064,69 @@
       });
       showAll.addEventListener("click", () => changeVisible(players));
       clearAll.addEventListener("click", () => changeVisible([]));
+      startComparison.addEventListener("click", () => {
+        state.masks.B = [...state.masks.A];
+        selectInput("B");
+        focusComparison();
+      });
+      leaveGuide.addEventListener("click", () => {
+        clearGuide();
+        comparisonButtons[state.active].focus();
+        announcement.textContent = "Guide closed. Both comparison inputs kept.";
+      });
+      exit.addEventListener("click", () => {
+        state.masks.A = [...state.visible];
+        state.masks.B = null;
+        state.guide = null;
+        selectInput("A");
+        startComparison.focus();
+        announcement.textContent = "Comparison ended. Visible regions unchanged.";
+      });
       details.addEventListener("toggle", renderPredictionDetails);
       overlay.addEventListener("change", () => {
         scoreMap.overlay(overlay.checked);
         renderFocus();
       });
       viewField.select.addEventListener("change", () => {
+        if (state.view !== viewField.select.value) clearGuide();
         state.view = viewField.select.value;
         if (state.focus === state.partner) state.partner = players.find((id) => id !== state.focus);
         renderExplanation();
       });
       picker.select.addEventListener("change", () => {
         const region = Number(picker.select.value);
+        if (state.view === "pairs" && region !== state.focus) clearGuide();
         state.focus = region;
         if (state.focus === state.partner) state.partner = players.find((id) => id !== state.focus);
         renderExplanation();
       });
       partnerField.select.addEventListener("change", () => {
         const partner = Number(partnerField.select.value);
+        if (partner !== state.partner) clearGuide();
         state.partner = partner;
         renderExplanation();
       });
 
-      return () => {
+      let firstRender = true;
+      return (preferred) => {
         const labels = Object.keys(game.methods[methodField.select.value]);
-        if (!labels.includes(target)) target = labels[0];
+        const requested = preferred ?? target;
+        target = labels.includes(requested) ? requested : labels[0];
+        if (state.guide !== null && (state.guide.label !== target || state.guide.method !== methodField.select.value)) {
+          clearGuide();
+        }
         updateVisible();
         renderExplanation();
+        if (firstRender && guided) focusComparison();
+        firstRender = false;
       };
     }
 
     sceneField.select.addEventListener("change", () => chooseScene());
     layoutField.select.addEventListener("change", () => chooseLayout());
     methodField.select.addEventListener("change", () => renderSelection());
-    return chooseScene();
+    reset.addEventListener("click", () => restoreStart(true));
+    return restoreStart();
   }
 
   function approximationChecks(game, method, label, measure, pairs) {
@@ -887,12 +1156,292 @@
     return details;
   }
 
+  async function renderCoverage(root, data) {
+    const study = data.coverage;
+    if (!study) throw new Error("Missing training coverage data.");
+    const scene = sceneById(data, study.scene);
+    const layout = scene.layouts.find(({ id }) => id === study.layout);
+    const [game, evaluation] = await Promise.all([
+      requestAsset(root, layout.file), requestAsset(root, study.studyFile),
+    ]);
+    const { methodBefore, methodAfter, label } = study;
+    const ensembleBefore = game.methods[methodBefore][label];
+    const ensembleAfter = game.methods[methodAfter][label];
+    const row = availableRows(game);
+    const players = game.names.map((_, id) => id);
+    const initialPreset = game.presets.find(({ visible }) => visible.length === players.length)
+      ?? game.presets[0];
+    let visible = [...initialPreset.visible];
+    let focus = players[0];
+    let pointed = null;
+    let values;
+    const section = element("section", "section probly-demo-explorer");
+    const workspace = element("div", "workspace");
+    const results = element("div", "results");
+    const scores = element("div");
+    results.append(
+      element("h3", "pane-heading", `${label} predictions for visible regions`),
+      element("p", "caption", `Verified absent in the full image · training seed ${evaluation.sample_seed}`),
+      scores,
+    );
+
+    const input = element("section", "stack probly-demo-input-pane");
+    const preset = selectField("Visible regions in both models");
+    const choices = game.presets.map(({ name }, index) => [String(index), name]);
+    populate(preset.select, [["", "Custom"], ...choices]);
+    preset.select.options[0].hidden = true;
+    const inputControls = element("div", "pane-controls");
+    inputControls.append(preset.field);
+    const sketch = map(root, scene, game, true, { choose: toggleRegion, point: pointAt });
+    const inputBody = element("div", "pane-body");
+    const visibleNote = element("p", "caption");
+    const announcement = liveRegion();
+    const regionKeys = element("div", "chip-list");
+    regionKeys.setAttribute("role", "group");
+    regionKeys.setAttribute("aria-label", "Toggle regions in both models");
+    const regionButtons = players.map((id) => {
+      const key = button(id);
+      key.setAttribute("aria-label", regionName(game, id));
+      key.addEventListener("click", () => toggleRegion(id));
+      key.addEventListener("focus", () => pointAt(id));
+      key.addEventListener("blur", () => pointAt(null));
+      return key;
+    });
+    regionKeys.append(...regionButtons);
+    const inputTools = element("details", "input-tools");
+    inputTools.append(
+      element("summary", "", "Input options"),
+      element("p", "help", "Toggle a region on the image or with these buttons."),
+      regionKeys,
+    );
+    inputBody.append(visibleNote, announcement, inputTools, credit(scene));
+    input.append(element("h3", "pane-heading", "Visible input"), inputControls, sketch.frame, inputBody);
+
+    const explanation = element("section", "stack probly-demo-map-pane");
+    const explain = selectField("Explain coverage");
+    populate(explain.select, [[methodBefore, "Limited"], [methodAfter, "Broader"], ["difference", "Difference"]], "difference");
+    const readout = element("p", "map-readout");
+    const mapControls = element("div", "pane-controls");
+    const preview = element("p", "map-preview");
+    mapControls.append(explain.field, preview);
+    const heat = map(root, scene, game, false, { choose: chooseRegion, point: pointAt });
+    heat.frame.setAttribute("role", "img");
+    const mapBody = element("div", "pane-body");
+    const legend = element("div");
+    const scope = element("p", "map-scope");
+    const picker = selectField("Inspect coverage region");
+    const regionChoices = game.names.map((_, id) => [String(id), regionName(game, id)]);
+    populate(picker.select, regionChoices);
+    const mapOptions = element("details", "map-options");
+    mapOptions.append(element("summary", "", "Map options"), picker.field);
+    mapBody.append(legend, readout, scope, mapOptions);
+    explanation.append(element("h3", "pane-heading", "Epistemic (EU) · Shapley values"), mapControls, heat.frame, mapBody);
+    const panes = element("div", "panes");
+    panes.append(input, explanation);
+
+    const observation = element("p", "help");
+    const details = element("details", "details probly-demo-prediction-details");
+    const predictions = element("div", "predictions");
+    details.append(
+      element("summary", "", "Coverage prediction details"),
+      element("p", "help", railNote), predictions,
+      element("p", "help", entropyNote),
+    );
+    workspace.append(results, panes, observation, details);
+    const studyDetails = element("details", "details");
+    studyDetails.append(element("summary", "", "Results on held-out images"), coverageResults(evaluation));
+    section.append(workspace, studyDetails);
+    root.append(section);
+
+    function updatePredictionDetails() {
+      if (!details.open) return;
+      const index = row(visible);
+      const disclosures = [...predictions.querySelectorAll(".probly-demo-member-details")];
+      predictions.replaceChildren(
+        predictionDetails(ensembleBefore, index, methods[methodBefore], label),
+        predictionDetails(ensembleAfter, index, methods[methodAfter], label),
+      );
+      predictions.querySelectorAll(".probly-demo-member-details").forEach((list, side) => {
+        list.open = disclosures[side]?.open ?? false;
+      });
+    }
+
+    function renderCoverageScores(index) {
+      scores.replaceChildren(scoreTable(
+        { label: methods[methodBefore], sample: ensembleBefore, index },
+        { label: methods[methodAfter], sample: ensembleAfter, index },
+        methods[explain.select.value],
+      ));
+    }
+
+    function updatePredictions() {
+      const index = row(visible);
+      const selectedPreset = game.presets.findIndex((entry) => row(entry.visible) === index);
+      preset.select.value = selectedPreset < 0 ? "" : String(selectedPreset);
+      sketch.show(visible);
+      visibleNote.textContent = describeVisible(visible, players.length);
+      regionButtons.forEach((key, id) => setPressed(key, visible.includes(id)));
+      renderCoverageScores(index);
+      const full = visible.length === players.length;
+      const allWrong = full && ensembleBefore.members[index].every((value) => value > 0.5);
+      const corrected = ensembleAfter.scores.P[index] < 0.5;
+      const moreDisagreement = ensembleAfter.scores.EU[index] > ensembleBefore.scores.EU[index];
+      const note = allWrong
+        ? `With limited coverage, all ${ensembleBefore.members[index].length} heads give Guitar a probability above 50%. The verified label is no guitar.`
+        : "";
+      observation.textContent = corrected && moreDisagreement && note
+        ? `${note} Broader coverage corrects the prediction at the 50% cutoff, and EU rises on this image.`
+        : note;
+      observation.hidden = !observation.textContent;
+      updatePredictionDetails();
+    }
+
+    function changeVisible(regions) {
+      visible = [...regions];
+      updatePredictions();
+      const index = row(visible);
+      announcement.textContent = `${visibleNote.textContent}. ${label} probability: ${scoreValue(ensembleBefore, index, "P")} with limited coverage, ${scoreValue(ensembleAfter, index, "P")} with broader coverage.`;
+    }
+
+    function toggleRegion(id) {
+      changeVisible(visible.includes(id)
+        ? visible.filter((region) => region !== id)
+        : [...visible, id]);
+    }
+
+    function renderCoverageMap() {
+      const selected = explain.select.value;
+      const isDifference = selected === "difference";
+      const sample = game.methods[selected]?.[label];
+      const exp = isDifference ? game.delta : {
+        sv: sample.sv.EU,
+        baseline: sample.baseline.EU,
+        full: sample.scores.EU[row(players)],
+      };
+      values = exp.sv;
+      const limit = isDifference
+        ? Math.max(0.0001, ...values.map(Math.abs))
+        : attributionLimit(game, label, "EU", false);
+      heat.color(values, limit);
+      const title = isDifference ? "EU with limited minus broader coverage" : `EU with ${methods[selected].toLowerCase()}`;
+      heat.frame.setAttribute("aria-label", title);
+      const format = isDifference ? (value) => contribution(value, "EU") : (value) => value.toFixed(4);
+      legend.replaceChildren(scale(limit, "EU"));
+      preview.textContent = `Full image: ${format(exp.full)} nats`;
+      const direction = isDifference ? "Limited minus broader · " : "";
+      scope.textContent = `${direction}All coalitions · Empty input: ${format(exp.baseline)} nats.`;
+      renderFocus();
+    }
+
+    function renderFocus() {
+      sketch.focus([focus], pointed);
+      heat.focus([focus], pointed);
+      const id = pointed ?? focus;
+      const prefix = pointed === null ? "" : "Preview · ";
+      readout.textContent = `${prefix}${regionName(game, id)}: ${contribution(values[id], "EU")} nats`;
+    }
+
+    function pointAt(id) {
+      if (pointed === id) return;
+      pointed = id;
+      renderFocus();
+    }
+
+    function chooseRegion(id) {
+      focus = id;
+      pointed = null;
+      picker.select.value = String(id);
+      renderFocus();
+      announcement.textContent = readout.textContent;
+    }
+
+    preset.select.addEventListener("change", () => {
+      if (preset.select.value) changeVisible(game.presets[Number(preset.select.value)].visible);
+    });
+    explain.select.addEventListener("change", () => {
+      renderCoverageScores(row(visible));
+      renderCoverageMap();
+    });
+    picker.select.addEventListener("change", () => chooseRegion(Number(picker.select.value)));
+    details.addEventListener("toggle", updatePredictionDetails);
+    updatePredictions();
+    renderCoverageMap();
+  }
+
+  function coverageResults(study) {
+    const count = (role) => study.counts[role].positive + study.counts[role].negative;
+    const panel = element("div", "stack");
+    const training = element(
+      "p", "help",
+      `Limited coverage uses ${count("train_common") + count("train_limited")} training images. Broader coverage uses ${count("train_common") + count("train_covered")} training images, including ${count("train_covered")} examples from the lookalike group.`,
+    );
+    const details = element("details", "details");
+    const table = element("table", "coverage-table");
+    const caption = element(
+      "caption", "",
+      `Group means over ${study.seeds.length} paired training runs with ${study.heads_per_seed} heads per ensemble.`,
+    );
+    const header = element("thead");
+    const heading = element("tr");
+    for (const label of ["Held-out images", methods.limited, methods.covered]) {
+      heading.append(Object.assign(element("th", "", label), { scope: "col" }));
+    }
+    header.append(heading);
+    const body = element("tbody");
+    const seedComparison = element("ul", "value-list");
+    for (const [role, title] of [
+      ["test_hard", "Similar instruments without a guitar"],
+      ["test_ordinary", "Ordinary inputs"],
+    ]) {
+      const row = element("tr");
+      row.append(Object.assign(element("th", "", `${title} (${count(role)})`), { scope: "row" }));
+      for (const condition of ["limited", "covered"]) {
+        const values = study.trials.filter((trial) => trial.condition === condition);
+        const mean = (key) => values.reduce((sum, trial) => sum + trial.scores[role][key], 0) / values.length;
+        const cell = element("td");
+        cell.append(metricList([
+          ["Log-loss", formatNats(mean("log_loss_nats"))],
+          ["Brier", mean("brier").toFixed(4)],
+          ["AU", formatNats(mean("aleatoric_nats"))],
+          ["EU", formatNats(mean("epistemic_nats"))],
+        ]));
+        row.append(cell);
+      }
+      body.append(row);
+      const differences = study.seeds.map((seed) => {
+        const limited = study.trials.find((trial) => trial.seed === seed && trial.condition === "limited");
+        const covered = study.trials.find((trial) => trial.seed === seed && trial.condition === "covered");
+        return covered.scores[role].epistemic_nats - limited.scores[role].epistemic_nats;
+      });
+      const lower = differences.filter((value) => value < -1e-12).length;
+      const higher = differences.filter((value) => value > 1e-12).length;
+      const equal = differences.length - lower - higher;
+      const unchanged = equal ? ` and unchanged in ${equal}` : "";
+      seedComparison.append(element(
+        "li", "",
+        `${title}: broader coverage yields lower EU in ${lower} of ${differences.length} runs, higher EU in ${higher}${unchanged}.`,
+      ));
+    }
+    table.append(caption, header, body);
+    details.append(
+      element("summary", "", "Check the change in EU across training runs"),
+      seedComparison,
+    );
+    panel.append(
+      training, table,
+      element("p", "help", "Lower log-loss and Brier scores indicate better predictions on these test groups."),
+      details,
+    );
+    return panel;
+  }
+
   async function start(root, data) {
     const fallback = root.querySelector("noscript")?.textContent ?? "";
     try {
       if (data?.version !== 1) throw new Error("Missing or unsupported probly demo data.");
       root.replaceChildren();
-      await renderExplorer(root, data);
+      if (root.dataset.step === "coverage") await renderCoverage(root, data);
+      else await renderExplorer(root, data, root.dataset.step === "detail");
     } catch (error) {
       console.error("Could not start the probly demo:", error);
       root.replaceChildren(element("p", "help", "The interactive explanation could not be loaded."));

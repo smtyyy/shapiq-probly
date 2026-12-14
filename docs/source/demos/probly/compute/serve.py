@@ -12,6 +12,7 @@ from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socket import SOMAXCONN
 from threading import Lock
 from typing import TYPE_CHECKING, TypedDict, cast
 
@@ -256,6 +257,12 @@ def validated_masks(payload: object, version: str) -> np.ndarray:
     return np.asarray(masks, dtype=bool)
 
 
+class PreviewServer(ThreadingHTTPServer):
+    """Queue parallel browser asset requests using the system backlog on every Python version."""
+
+    request_queue_size = SOMAXCONN
+
+
 class PreviewHandler(SimpleHTTPRequestHandler):
     """Serve unchanged Sphinx pages and a single local predictions endpoint."""
 
@@ -361,7 +368,7 @@ def main() -> None:
     except (OSError, ValueError) as error:
         parser.error(str(error))
     handler = partial(PreviewHandler, directory=args.html_dir.resolve(), predictions=predictions)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+    with PreviewServer(("127.0.0.1", args.port), handler) as server:
         print(
             f"Live probly preview on http://127.0.0.1:{server.server_port}/index.html ({device})",
             flush=True,

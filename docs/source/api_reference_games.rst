@@ -174,6 +174,14 @@ game. Set ``cache_size=0`` to disable this memoization. Callers can cache model 
 features separately in their preprocessing. For example, an experiment can load saved feature
 vectors using a coalition as the lookup key for ``ProblyGame``.
 
+For vision transformers, bind an image and a patch-aligned grid with
+:class:`vision.ViTRegionEncoder`. Use the bound :class:`vision.ViTRegionFeatures` callable in the
+preprocessing step of a ``ProblyPredictor``. It maps coalitions to backbone features, which the
+preprocessor can convert to the heads' tensor format. Supply a representer that evaluates the
+heads and retains their categorical outputs. Connect the predictor to ``ProblyGame`` and select
+an output with ``for_output``. Pass a scalar view to :class:`~shapiq_benchmark.Benchmark` to compare
+approximators for a fixed uncertainty output and missing-patch strategy. See :ref:`probly-vit-example`.
+
 For CPU MC dropout, pass a probly ``Sampler`` and
 ``evaluation_context=torch_cpu_context(model)``. Scalar evaluation uses the same seed for each
 singleton input. The built-in context restores the CPU random state and the model's training
@@ -246,10 +254,24 @@ Image and Language Games
    ImageClassifier
    ImageTextSimilarity
    SentimentAnalysis
+   vision.ViTRegionEncoder
+   vision.ViTRegionFeatures
 
 To explain predictions or uncertainty over image regions using a probly representer, see
 :class:`ImageProblyGame` under :ref:`games-probly` and the :ref:`worked image example
 <probly-image-example>`.
+
+:class:`vision.ViTRegionEncoder` exposes the feature stage of a vision transformer. A single
+encoder can bind several images or compare how the same image is partially observed. With
+``fill="blur"`` the encoder processes a filled RGB image. With ``mask_strategy="mask"`` each
+absent patch contributes its position without its image content. With ``mask_strategy="remove"``
+the absent patch tokens leave the sequence. Both token modes retain the class token and the
+original embeddings of visible patches. Each strategy yields its own empty-coalition output.
+
+These are ways to evaluate a supplied backbone with missing regions. In ViT-Shapley,
+:cite:t:`Covert.2023` train a surrogate to approximate conditional predictions and learn a separate
+Shapley explainer. The :ref:`offline comparison <probly-vit-example>` shows how to combine the
+available masking strategies with probly and compute exact Shapley values in shapiq.
 
 .. _games-utilities:
 

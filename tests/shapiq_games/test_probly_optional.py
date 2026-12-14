@@ -24,7 +24,7 @@ def test_public_imports_do_not_require_probly_torch_or_jax():
         import numpy as np
         import shapiq
         import shapiq_games
-        from shapiq_games import ProblyPredictor, torch_cpu_context
+        from shapiq_games import ImageProblyGame, ProblyGame, ProblyPredictor, torch_cpu_context
 
         assert not any(name.split('.')[0] in {'probly', 'torch', 'jax', 'flax'} for name in sys.modules)
         try:

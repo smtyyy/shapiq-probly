@@ -27,9 +27,8 @@ to the regular A/B controls. **Leave guide** does the same without an edit. Both
 table stay in place. Choose the question again to reload its original inputs.
 
 Select regions on the image or use the numbered buttons under **Input options**.
-For Garage Solo in the 6×6 layout, choose one of four measured inputs. The global maps
-show estimated contributions. Local pair contrasts require additional measurements and
-are available only in the exhaustive games.
+For Garage Solo in the 6×6 layout, the local preview evaluates selections that are outside the
+saved model predictions. Without that preview, the recorded presets remain available.
 The 3×3 and named-region layouts already have saved predictions for every selection.
 **Exit comparison** keeps the visible regions of the input you are editing. Changing the image or
 region layout starts a new input because the region definitions change.

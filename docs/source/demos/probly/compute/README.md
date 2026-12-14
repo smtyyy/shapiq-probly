@@ -116,3 +116,32 @@ Compare the staged files in `results/web/` with `assets/` before copying a compl
 new set there. Update the gallery, scene configuration, metrics in the prose and any
 questions affected by changed model outputs together. Keep the scripts and stylesheet
 in `assets/`. Verify the rendered pages with the project documentation build.
+
+## Preview new 6×6 inputs locally
+
+Build the documentation with its full example dependencies. Use the same model,
+heads and unrounded fine-grid predictions as the published static results.
+
+```sh
+uv run --no-sync python build_tools/dev.py docs
+uv run --no-sync python docs/source/demos/probly/compute/serve.py --device cpu
+```
+
+Open [the local demo](http://127.0.0.1:8795/demos/probly/index.html) and select the 6×6
+layout. The server binds to loopback. It advertises the matching layout version in
+the response for the measured presets. Only then can the browser request arbitrary
+Boolean masks from the local model. The static site offers the measured presets
+and global maps without making inference requests.
+
+The server checks the built layout, model revision, prediction archive and fitted
+head fingerprint. It needs the local files `results/garage-fine.npz` and
+`results/heads-four-label.pt`, plus the pinned ViT weights. Use `--html-dir`,
+`--snapshot` and `--heads` for alternative locations. If a local file is missing,
+restore it from the original run or regenerate a consistent set, publish the
+matching assets locally and rebuild the HTML. A newly trained checkpoint may
+differ from the original one.
+
+Global Shapley and k-SII maps remain fixed when a user changes the visible input.
+The preview reuses measured member predictions for recorded masks, evaluates new
+masks with the same seeded sampler and retains up to 512 additional rows in memory.
+A local pair contrast evaluates its four masks with the remaining regions fixed.

@@ -1,4 +1,4 @@
-// The browser selects measured inputs and their precomputed global explanations.
+// The browser displays saved explanations and evaluates new 6×6 inputs when necessary.
 (() => {
   const roots = [...document.querySelectorAll(".probly-demo")];
   if (!roots.length) return;
@@ -20,6 +20,7 @@
   const entropyNote = "The bar stacks AU (within predictions) and EU (between predictions). Its end shows their total.";
   const svgNamespace = "http://www.w3.org/2000/svg";
   const fetches = new Map();
+  const previewVersions = new WeakMap();
 
   function element(tag, part, text) {
     const node = document.createElement(tag);
@@ -91,9 +92,12 @@
   function requestAsset(root, file) {
     const path = `${root.dataset.root}${file}?v=${root.dataset.version ?? ""}`;
     if (!fetches.has(path)) {
-      fetches.set(path, fetch(path).then((response) => {
+      fetches.set(path, fetch(path).then(async (response) => {
         if (!response.ok) throw new Error(`Could not load ${file}`);
-        return response.json();
+        const game = await response.json();
+        const version = response.headers.get("X-Probly-Layout");
+        if (version) previewVersions.set(game, version);
+        return game;
       }).catch((error) => {
         fetches.delete(path);
         throw error;
@@ -112,6 +116,65 @@
       const key = coalitionKey(visible, game.names.length);
       return lookup ? lookup.get(key) : key;
     };
+  }
+
+  function unpackLivePrediction(prediction, memberCount) {
+    const { scores, members } = prediction ?? {};
+    if (!Array.isArray(members) || members.length !== memberCount || members.some(
+      (value) => !Number.isFinite(value) || value < 0 || value > 1,
+    ) || Object.keys(measures).some((measure) => !Number.isFinite(scores?.[measure]))) {
+      throw new Error("The model returned an invalid prediction.");
+    }
+    const { P, AU, EU, TU } = scores;
+    const mean = members.reduce((sum, value) => sum + value, 0) / members.length;
+    if (Math.abs(mean - P) > 1e-9 || P < 0 || P > 1 || AU < -1e-9 || EU < -1e-9 || TU > Math.LN2 + 1e-9
+      || Math.abs(TU - AU - EU) > 1e-9) {
+      throw new Error("The model returned incompatible uncertainty scores.");
+    }
+    return {
+      scores: Object.fromEntries(Object.keys(measures).map((measure) => [measure, [scores[measure]]])),
+      members: [members],
+    };
+  }
+
+  async function requestLivePredictions(scene, layout, game, masks) {
+    const version = layout.digest;
+    const count = game.names.length;
+    const masksByKey = new Map(masks.map((visible) => [coalitionKey(visible, count), visible]));
+    const response = await fetch("/__probly__/predictions", {
+      method: "POST",
+      signal: AbortSignal.timeout(60000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scene: scene.id, layout: layout.id, version,
+        masks: masks.map((visible) => Array.from({ length: count }, (_, id) => visible.includes(id))),
+      }),
+    });
+    if (response.status === 409) {
+      throw new Error("Reload the documentation. Model and page versions differ.");
+    }
+    if (!response.ok) throw new Error("Start the local model server or retry.");
+    const data = await response.json();
+    if (data.scene !== scene.id || data.layout !== layout.id || data.version !== version
+      || !Array.isArray(data.rows) || data.rows.length !== masksByKey.size) {
+      throw new Error("The model response does not match the requested game.");
+    }
+    const rows = new Map();
+    for (const { mask, methods: predictions } of data.rows) {
+      if (!Array.isArray(mask) || mask.length !== count || mask.some((value) => typeof value !== "boolean")) {
+        throw new Error("The model response has an invalid region mask.");
+      }
+      const key = coalitionKey(mask.flatMap((visible, id) => visible ? [id] : []), count);
+      if (!masksByKey.has(key) || rows.has(key)) {
+        throw new Error("The model response does not match the requested regions.");
+      }
+      rows.set(key, Object.fromEntries(Object.entries(game.methods).map(([method, labels]) => [
+        method, Object.fromEntries(Object.entries(labels).map(([label, sample]) => [
+          label, unpackLivePrediction(predictions?.[method]?.[label], sample.members[0].length),
+        ])),
+      ])));
+    }
+    return rows;
   }
 
   function regionName(game, id) {
@@ -608,10 +671,16 @@
       const players = game.names.map((_, id) => id);
       const row = availableRows(game);
       const presets = game.presets;
-      const canChooseRegions = game.exact && (!game.rows || game.rows.length === 2 ** players.length);
+      const exhaustive = game.exact && (!game.rows || game.rows.length === 2 ** players.length);
+      const previewVersion = previewVersions.get(game);
+      const live = layout.id === "fine" && previewVersion === layout.digest;
+      const canChooseRegions = exhaustive || live;
       const hasPairs = Object.values(game.methods).every((labels) => Object.values(labels).every(
         (sample) => Object.keys(measures).every((name) => sample.pairs?.[name]?.length > 0),
       ));
+      const liveMeasurements = new Map();
+      const pendingMasks = new Set();
+      const failedMasks = new Map();
       const initial = presets.find(({ visible }) => visible.length === players.length) ?? presets[0];
       const guided = guide?.before && row(guide.before) !== undefined && row(guide.after) !== undefined;
       const revealed = guide?.after?.find((id) => !guide.before.includes(id));
@@ -637,6 +706,7 @@
       const comparing = () => state.masks.B !== null;
 
       const workspace = element("div", "workspace");
+      workspace.toggleAttribute("data-live", live);
       const panes = element("div", "panes");
       const inputs = element("section", "stack probly-demo-input-pane");
       const inputHeading = element("h3", "pane-heading", "Visible input");
@@ -658,7 +728,13 @@
       const visibleNote = element("p", "caption");
       const modeNote = element("p", "caption");
       modeNote.hidden = game.exact;
-      modeNote.textContent = "Four measured inputs. Global maps are estimated from sampled coalitions.";
+      if (live) {
+        modeNote.textContent = "Local model available. Choose any input. Global maps remain estimates.";
+      } else if (previewVersion) {
+        modeNote.textContent = "Model version mismatch. Reload the page. Only the four saved inputs are available.";
+      } else {
+        modeNote.textContent = "Four measured inputs. Use the local preview for other masks. Global maps are estimates.";
+      }
       const comparisonSwitches = element("div", "comparison-switches");
       comparisonSwitches.setAttribute("role", "group");
       comparisonSwitches.setAttribute("aria-label", "Comparison inputs");
@@ -711,6 +787,12 @@
       resultHeading.tabIndex = -1;
       const scores = element("div");
       const guideQuestion = element("p", "guide-question");
+      const predictionStatus = element("p", "caption");
+      predictionStatus.setAttribute("role", "status");
+      const retryPredictions = button("Retry evaluation");
+      const evaluationStatus = element("div", "controls");
+      evaluationStatus.append(predictionStatus, retryPredictions);
+      inputBody.insertBefore(evaluationStatus, comparisonActions);
       results.append(resultHeading, guideQuestion, scores);
 
       const details = element("details", "details probly-demo-prediction-details");
@@ -804,8 +886,10 @@
         }
         for (const [label, { control, value }] of targetControls) {
           const prediction = predictionFor(state.visible, label);
-          value.textContent = scoreValue(prediction.sample, prediction.index, "P");
-          control.setAttribute("aria-label", `${label} present · ${value.textContent}`);
+          value.textContent = prediction.sample ? scoreValue(prediction.sample, prediction.index, "P") : "—";
+          const awaiting = failedMasks.has(coalitionKey(state.visible, players.length))
+            ? "prediction unavailable" : "awaiting prediction";
+          control.setAttribute("aria-label", `${label} present · ${prediction.sample ? value.textContent : awaiting}`);
           setPressed(control, target === label);
         }
       }
@@ -813,8 +897,66 @@
       function predictionFor(visible, label = target) {
         const method = methodField.select.value;
         const index = row(visible);
-        if (index === undefined) throw new Error("This input is missing from the measured game.");
-        return { sample: game.methods[method][label], index };
+        if (index !== undefined) return { sample: game.methods[method][label], index };
+        const key = coalitionKey(visible, players.length);
+        return { sample: liveMeasurements.get(key)?.[method]?.[label], index: 0 };
+      }
+
+      function currentMasks() {
+        const inputs = comparing() ? [state.masks.A, state.masks.B] : [state.visible];
+        return state.view === "pairs"
+          ? inputs.concat(pairSelections().map(([, visible]) => visible))
+          : inputs;
+      }
+
+      function loadMeasurements() {
+        if (!live) return;
+        const missing = new Map();
+        for (const visible of currentMasks()) {
+          const key = coalitionKey(visible, players.length);
+          if (row(visible) === undefined && !liveMeasurements.has(key)
+            && !pendingMasks.has(key) && !failedMasks.has(key)) {
+            missing.set(key, visible);
+          }
+        }
+        if (!missing.size) return;
+        for (const key of missing.keys()) pendingMasks.add(key);
+        requestLivePredictions(scene, layout, game, [...missing.values()]).then((rows) => {
+          for (const [key, measurement] of rows) liveMeasurements.set(key, measurement);
+        }).catch((error) => {
+          const message = error instanceof TypeError ? "Start the local model server or retry." : error.message;
+          for (const key of missing.keys()) failedMasks.set(key, message);
+        }).finally(() => {
+          for (const key of missing.keys()) pendingMasks.delete(key);
+          if (workspace.isConnected) renderReadouts();
+        });
+      }
+
+      function renderEvaluationStatus() {
+        const states = comparing()
+          ? [["A", [state.masks.A]], ["B", [state.masks.B]]]
+          : [["the visible input", [state.visible]]];
+        if (state.view === "pairs" && canChooseRegions) {
+          states.push(["the local pair comparison", pairSelections().map(([, visible]) => visible)]);
+        }
+        const evaluating = [];
+        const unavailable = [];
+        const failures = new Set();
+        for (const [label, masks] of states) {
+          const missing = masks.filter((visible) => !predictionFor(visible).sample);
+          if (!missing.length) continue;
+          const errors = missing.map((visible) => failedMasks.get(coalitionKey(visible, players.length))).filter(Boolean);
+          if (errors.length) {
+            errors.forEach((error) => failures.add(error));
+            unavailable.push(label);
+          } else evaluating.push(label);
+        }
+        evaluationStatus.hidden = !evaluating.length && !unavailable.length;
+        retryPredictions.hidden = !unavailable.length;
+        predictionStatus.textContent = [
+          unavailable.length ? `Could not evaluate ${unavailable.join(" and ")}. ${[...failures].join(" ")}` : "",
+          evaluating.length ? `Evaluating ${evaluating.join(" and ")}…` : "",
+        ].filter(Boolean).join(" ");
       }
 
       function visibleInputLabel() {
@@ -862,12 +1004,13 @@
         } else {
           const { sample, index } = predictionFor(state.visible);
           const strip = metricList(Object.keys(measures).map(
-            (name) => [scoreNames[name], scoreValue(sample, index, name)],
+            (name) => [scoreNames[name], sample ? scoreValue(sample, index, name) : "—"],
           ));
           strip.classList.add("probly-demo-score-strip");
           scores.replaceChildren(strip);
         }
         renderPredictionDetails();
+        renderEvaluationStatus();
       }
 
       function renderPredictionDetails() {
@@ -879,7 +1022,9 @@
         const expanded = [...predictions.querySelectorAll(".probly-demo-member-details")].map((item) => item.open);
         const chart = (visible, title) => {
           const { sample, index } = predictionFor(visible);
-          return predictionDetails(sample, index, title, target, drawName);
+          if (sample) return predictionDetails(sample, index, title, target, drawName);
+          const key = coalitionKey(visible, players.length);
+          return element("p", "caption", `${title} · ${failedMasks.has(key) ? "Unavailable" : "Evaluating…"}`);
         };
         if (!comparing()) {
           predictions.replaceChildren(chart(state.visible, "Current input"));
@@ -922,7 +1067,11 @@
         partnerField.field.hidden = !pairs;
         if (pairs) populate(partnerField.select, regionChoices.filter(([id]) => Number(id) !== focus), String(partner));
         contrast.hidden = !pairs || !canChooseRegions;
-        if (pairs && canChooseRegions) renderPairContrast();
+        if (pairs && canChooseRegions) {
+          loadMeasurements();
+          renderPairContrast();
+        }
+        renderEvaluationStatus();
         const baseline = measure === "P" ? formatProbability(sample.baseline[measure]) : formatNats(sample.baseline[measure]);
         const end = sample.scores[measure][row(players)];
         const full = measure === "P" ? formatProbability(end) : formatNats(end);
@@ -973,9 +1122,10 @@
         for (const [index, [name, ids]] of selections.entries()) {
           const action = button("", "metric-button");
           const value = values[index];
-          const text = measure === "P" ? formatProbability(value) : formatNats(value);
+          const text = value === undefined ? "—" : measure === "P" ? formatProbability(value) : formatNats(value);
           action.append(element("span", "", name), element("strong", "", text));
           setPressed(action, sameRegions(ids, state.visible));
+          action.disabled = value === undefined;
           action.addEventListener("click", () => changeVisible(ids));
           actions.append(action);
         }
@@ -1001,6 +1151,7 @@
 
       function updateVisible() {
         renderInput();
+        loadMeasurements();
         renderReadouts();
       }
 
@@ -1081,6 +1232,11 @@
         selectInput("A");
         startComparison.focus();
         announcement.textContent = "Comparison ended. Visible regions unchanged.";
+      });
+      retryPredictions.addEventListener("click", () => {
+        for (const visible of currentMasks()) failedMasks.delete(coalitionKey(visible, players.length));
+        loadMeasurements();
+        renderReadouts();
       });
       details.addEventListener("toggle", renderPredictionDetails);
       overlay.addEventListener("change", () => {

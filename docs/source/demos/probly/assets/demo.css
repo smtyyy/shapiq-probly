@@ -231,6 +231,10 @@
   cursor: pointer;
 }
 
+.probly-demo button:disabled {
+  cursor: wait;
+}
+
 .probly-demo :is(button, select):hover {
   border-color: var(--probly-muted);
 }
@@ -620,6 +624,10 @@
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+}
+
+.probly-demo-workspace[data-live] .probly-demo-score-table {
+  table-layout: fixed;
 }
 
 .probly-demo-score-table caption {

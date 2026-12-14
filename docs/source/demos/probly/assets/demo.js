@@ -23,7 +23,7 @@
     covered: "Broader coverage",
   };
   const railNote = "Read probabilities from left to right. Dots stack to avoid overlap. The diamond marks the mean.";
-  const entropyNote = "The bar starts with AU (within predictions), then adds EU (disagreement). The end mark shows TU.";
+  const entropyNote = "The bar starts with AU (within predictions). The striped part adds EU (disagreement). The end mark shows TU.";
   const svgNamespace = "http://www.w3.org/2000/svg";
   const fetches = new Map();
   const previewVersions = new WeakMap();
@@ -964,7 +964,8 @@
       measureOptions.setAttribute("aria-label", "Measure to explain");
       const measureButtons = Object.keys(measures).map((name) => {
         const control = button(name, "measure-button");
-        control.setAttribute("aria-label", `Explain ${measures[name]}`);
+        const label = name === "P" ? "Mean probability (P)" : scoreNames[name];
+        control.setAttribute("aria-label", `Explain ${label}`);
         control.addEventListener("click", () => chooseMeasure(name));
         return [name, control];
       });
@@ -1474,7 +1475,12 @@
     sceneField.select.addEventListener("change", () => chooseScene());
     layoutField.select.addEventListener("change", () => chooseLayout());
     methodField.select.addEventListener("change", () => renderSelection());
-    reset.addEventListener("click", () => restoreStart(true));
+    reset.addEventListener("click", async () => {
+      await restoreStart(true);
+      if (document.activeElement === reset) {
+        reset.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    });
     return restoreStart();
   }
 

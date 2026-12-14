@@ -148,6 +148,10 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - Block an image or layout request, then switch to that scene. Verify that no
   previous result remains, unblock the request and activate **Retry loading**
   from the keyboard. Repeat for the coverage report.
+- Open **Try a question** and **Image and layout** in a short window. Navigate
+  to **Reset** with the keyboard and activate it. Focus should remain in view
+  when the menus collapse. Check a contrast theme too. The selected label and
+  input, probability dots, entropy bars and signed scale should all remain visible.
 
 ## Preview new 6×6 inputs locally
 

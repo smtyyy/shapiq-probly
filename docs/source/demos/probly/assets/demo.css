@@ -64,6 +64,11 @@
   line-height: 1.45;
 }
 
+.probly-demo-credit a {
+  display: inline-block;
+  line-height: 1.5rem;
+}
+
 .probly-demo-map {
   position: relative;
   isolation: isolate;
@@ -420,7 +425,10 @@
 }
 
 .probly-demo-entropy-epistemic {
-  background: var(--probly-eu);
+  background-color: var(--probly-eu);
+  background-image: repeating-linear-gradient(
+    125deg, transparent 0 3px, rgba(255, 255, 255, 0.8) 3px 4px
+  );
 }
 
 .probly-demo-entropy-track .probly-demo-entropy-end {
@@ -982,5 +990,31 @@
 
   .probly-demo .probly-demo-chip-list button {
     min-height: 2.4rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .probly-demo button[aria-pressed="true"],
+  .probly-demo-score-table [data-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: ButtonText;
+    outline-color: CanvasText;
+  }
+
+  .probly-demo-score-strip [data-explained],
+  .probly-demo-score-table [data-explained] th {
+    text-decoration: underline;
+  }
+
+  /* Keep the data marks and matching color scale visible in contrast themes. */
+  .probly-demo-map,
+  .probly-demo-swatch,
+  .probly-demo-rail,
+  .probly-demo-entropy-track {
+    forced-color-adjust: none;
+    --probly-ink: CanvasText;
+    --shapiq-surface: Canvas;
   }
 }

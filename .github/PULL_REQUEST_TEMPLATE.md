@@ -1,24 +1,23 @@
-## Motivation and Context
+## Behavior and motivation
 
----
+Describe the concrete problem and resulting behavior. Include public API changes, if any.
 
-## Public API Changes
+## Reuse
 
--   [ ] No Public API changes
--   [ ] Yes, Public API changes (Details below)
+For uncertainty changes, link the comparable probly and shapiq examples consulted. Name the public
+entry points reused and explain the need for any new implementation or adapter.
 
----
+## Verification
 
-## How Has This Been Tested?
+For package changes, list the commands and their results, including relevant regression tests and
+any skipped backends. Experiment checks are optional. If run, describe them separately. Shared hooks and CI exclude experiment files. Identify any
+outstanding prerequisite or unverified requirement and its impact.
 
----
+- [ ] The base is `main` or the preceding stack branch in `smtyyy/shapiq-probly`.
+- [ ] Package changes pass `uv run --no-sync python build_tools/dev.py check` locally.
+- [ ] Package behavior changes have durable tests. Numerical tests use an independent oracle.
+- [ ] Disposable harnesses/setup probes remain local; committed tests do not merely mirror config.
+- [ ] Public API/reference/examples and `CHANGELOG.md` are updated where relevant.
+- [ ] Optional dependencies, deterministic game contracts and data/cache isolation are preserved.
 
-## Checklist
-
--   [ ] The changes have been tested locally.
--   [ ] Documentation has been updated (if the public API or usage changes).
--   [ ] An entry has been added to `CHANGELOG.md` (if relevant for users).
--   [ ] The code follows the project's style guidelines.
--   [ ] I have considered the impact of these changes on the public API.
-
----
+Request approval from another human before merging. Agent reviews supplement that review.

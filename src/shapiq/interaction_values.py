@@ -1029,6 +1029,37 @@ class InteractionValues:
             abbreviate=abbreviate,
         )
 
+    def plot_region_attribution(
+        self, regions: np.ndarray, *, show: bool = True, **kwargs: Any
+    ) -> Axes | None:
+        """Plot first-order contributions on a map of regions.
+
+        Args:
+            regions: Two-dimensional array of zero-based player IDs, one per pixel.
+            show: Whether to display the plot.
+            **kwargs: Options for :func:`~shapiq.plot.region_attribution_plot`.
+
+        Returns:
+            The plot axes when ``show=False``, otherwise ``None``.
+        """
+        from .plot import region_attribution_plot
+
+        return region_attribution_plot(self, regions, show=show, **kwargs)
+
+    def plot_interaction_heatmap(self, *, show: bool = True, **kwargs: Any) -> Axes | None:
+        """Plot pairwise interactions as a symmetric matrix.
+
+        Args:
+            show: Whether to display the plot.
+            **kwargs: Options for :func:`~shapiq.plot.interaction_heatmap_plot`.
+
+        Returns:
+            The plot axes when ``show=False``, otherwise ``None``.
+        """
+        from .plot import interaction_heatmap_plot
+
+        return interaction_heatmap_plot(self, show=show, **kwargs)
+
     def plot_sentence(
         self,
         words: list[str],

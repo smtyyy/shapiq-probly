@@ -34,6 +34,7 @@ Game families:
   :class:`TabularUncertaintyExplanation`, :class:`ClusterExplanation`, :class:`UnsupervisedData`,
   :class:`GlobalConfoundingXAI`, :class:`LocalConfoundingXAI`, :class:`ImageClassifier`,
   :class:`ImageTextSimilarity`, :class:`SentimentAnalysis`
+- caller-defined uncertainty games: :class:`ProblyGame`, :class:`ImageProblyGame`
 """
 
 from .causal import GlobalConfoundingXAI, LocalConfoundingXAI
@@ -46,7 +47,7 @@ from .kernel import ProductKernelGame
 from .language import SentimentAnalysis
 from .local_xai import TabularLocalExplanation
 from .nn import KNNGame, ThresholdNNGame, WeightedKNNGame
-from .probly import ProblyPredictor, torch_cpu_context
+from .probly import ImageProblyGame, ProblyGame, ProblyPredictor, torch_cpu_context
 from .synthetic import SOUM, DummyGame, RandomTableGame, UnanimityGame
 from .tree import InterventionalTreeGame, PathDependentTreeGame
 from .uncertainty import TabularUncertaintyExplanation
@@ -76,8 +77,10 @@ __all__ = [
     "FeatureSelection",
     "GlobalConfoundingXAI",
     "ImageClassifier",
+    "ImageProblyGame",
     "ImageTextSimilarity",
     "LocalConfoundingXAI",
+    "ProblyGame",
     "ProblyPredictor",
     "RandomForestEnsembleSelection",
     "SentimentAnalysis",

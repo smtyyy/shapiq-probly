@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from shapiq_games import ProblyPredictor, torch_cpu_context
+from shapiq_games import ProblyGame, ProblyPredictor, torch_cpu_context
 from shapiq_games.probly import _context
 
 if TYPE_CHECKING:
@@ -60,6 +60,17 @@ def test_mc_dropout_uses_fixed_draws_across_batches_order_and_fresh_models():
     np.testing.assert_array_equal(fresh(x[permutation])[np.argsort(permutation)], expected)
     np.testing.assert_array_equal(predictor(x), expected)
     assert np.any(expected > 0)
+
+
+def test_mc_dropout_game_scores_survive_cache_changes():
+    _, predictor = _model_and_predictor()
+    _, fresh = _model_and_predictor()
+    coalitions = _coalitions()
+    game = ProblyGame(3, predictor, cache_size=1)
+    values = game(coalitions)
+    game.clear_cache()
+    np.testing.assert_array_equal(game(coalitions[::-1])[::-1], values)
+    np.testing.assert_array_equal(ProblyGame(3, fresh, cache_size=0)(coalitions), values)
 
 
 def test_mc_dropout_seed_changes_finite_sample_without_changing_model():

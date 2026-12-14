@@ -121,18 +121,24 @@ as the model for :class:`TabularLocalExplanation`. See :ref:`games-probly`.
 
 .. _games-probly:
 
-Probly Predictions
-------------------
+Probly Uncertainty Games
+------------------------
 
 The optional ``probly`` extra connects probly representations to scalar games. See the
 :doc:`installation instructions <introduction/installation>` for installing from source.
 
-:class:`ProblyPredictor` wraps a caller-supplied representer and optional preprocessing. Use
-``represent`` to get the representation with its member or sample structure intact, and
-``evaluate_outputs`` to get one scalar per input row for each available output. Scalar evaluation
-calls preprocessing, representation and quantification one row at a time. Custom callbacks must
-preserve that row dimension. ``represent`` forwards the complete batch. Model fitting, sampler
-construction and input preparation are the caller's responsibility.
+* :class:`ProblyPredictor` wraps a caller-supplied representer and optional preprocessing. Use
+  ``represent`` to get the representation with its member or sample structure intact, and
+  ``evaluate_outputs`` to get one scalar per input row for each available output. Scalar evaluation
+  calls preprocessing, representation and quantification one row at a time. Custom callbacks must
+  preserve that row dimension. ``represent`` forwards the complete batch. Model fitting, sampler
+  construction and input preparation are the caller's responsibility.
+* :class:`ProblyGame` evaluates boolean coalitions. Supply ``preprocess`` when the representer needs
+  model inputs derived from the coalitions.
+* :class:`ImageProblyGame` uses the image regions as players. It replaces absent regions with a
+  fixed fill and passes masked RGB image batches to the predictor. The caller supplies the image,
+  region labels, fill choice, and model preprocessing. See :ref:`probly-image-example` for a
+  runnable example.
 
 The built-in quantifier makes these outputs available.
 
@@ -166,16 +172,35 @@ A custom quantifier owns its output names and can supply other
 named scalar outputs. The built-in quantifier rejects weighted samples because the pinned
 probly revision does not apply weights consistently to the entropy components.
 
+Use ``for_output(name)`` to get a scalar game view compatible with the existing exact computers
+and approximators. Each view has its own empty-coalition baseline. The default ``normalize=True``
+subtracts that baseline from the named output. Use ``normalize=False`` for raw scores. In an
+image game, the empty coalition replaces every region with the fill.
+
+Both games use a bounded in-memory cache that shares scalar outputs across views of the same
+game. Set ``cache_size=0`` to disable this memoization. Callers can cache model inputs or extracted
+features separately in their preprocessing. For example, an experiment can load saved feature
+vectors using a coalition as the lookup key for ``ProblyGame``.
+
 For CPU MC dropout, pass a probly ``Sampler`` and
 ``evaluation_context=torch_cpu_context(model)``. Scalar evaluation uses the same seed for each
 singleton input. The built-in context restores the CPU random state and the model's training
 flags. Supply an explicit context factory for other backends.
+
+These games explain a scalar uncertainty function. They do not yet estimate the
+uncertainty of Shapley values themselves. That future task needs fixed model-member
+or sample identities across all coalitions; model sampling, missing-feature
+imputation, and Shapley approximation are distinct sources of randomness.
+Keep supplied models and preprocessing fixed while a game or its cached views are
+in use; construct a new game after training or changing the pipeline.
 
 .. autosummary::
    :toctree: generated/
    :nosignatures:
 
    ProblyPredictor
+   ProblyGame
+   ImageProblyGame
    probly.torch_cpu_context
 
 .. _games-valuation:
@@ -229,6 +254,10 @@ Image and Language Games
    ImageClassifier
    ImageTextSimilarity
    SentimentAnalysis
+
+To explain predictions or uncertainty over image regions using a probly representer, see
+:class:`ImageProblyGame` under :ref:`games-probly` and the :ref:`worked image example
+<probly-image-example>`.
 
 .. _games-utilities:
 

@@ -1,13 +1,20 @@
-"""Numerical checks for scalar uncertainty predictions."""
+"""Offline numerical and game-contract tests of the public probly integration."""
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from itertools import combinations
+from math import factorial
+from threading import Event, Lock, current_thread
+from typing import override
 
 import numpy as np
 import pytest
 
-from shapiq_games import ProblyPredictor
+from shapiq_games import ImageProblyGame, ProblyGame, ProblyPredictor
+from shapiq_games.probly import _games
 
 pytest.importorskip("probly")
 
@@ -264,3 +271,277 @@ def test_custom_seed_context_fixes_draws_per_row_and_restores_external_numpy_rng
     np.testing.assert_array_equal(predictor(x[::-1])[::-1], values)
     np.testing.assert_array_equal(state[1], np.random.get_state()[1])
     assert state[2:] == np.random.get_state()[2:]
+
+
+class _CountingRepresentation:
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, x):
+        self.calls += 1
+        return _sample_model(x)
+
+
+def test_output_views_share_evaluations_and_clear_cache_invalidates_every_view():
+    represent = _CountingRepresentation()
+    game = ProblyGame(3, ProblyPredictor(represent), cache_size=16)
+    epistemic = game.for_output("epistemic")
+    coalition = np.array([[1, 0, 1]], dtype=bool)
+    total_value = game(coalition)
+    after_total = represent.calls
+    epistemic_value = epistemic(coalition)
+    assert represent.calls == after_total
+    assert game.output == "total"
+    assert epistemic.output == "epistemic"
+    np.testing.assert_allclose(
+        total_value,
+        ProblyGame(3, ProblyPredictor(_sample_model))(coalition),
+    )
+    assert epistemic_value.shape == (1,)
+    epistemic.clear_cache()
+    game(coalition)
+    assert represent.calls > after_total
+
+
+def test_unknown_view_does_not_change_existing_game():
+    game = ProblyGame(3, ProblyPredictor(_sample_model))
+    expected = game(_coalitions())
+    with pytest.raises(ValueError, match=r"probability.*unavailable"):
+        game.for_output("probability")
+    np.testing.assert_array_equal(game(_coalitions()), expected)
+
+
+@pytest.mark.parametrize("cache_size", [-1, True, 1.5])
+def test_invalid_cache_capacity_is_rejected_before_inference(cache_size):
+    represent = _CountingRepresentation()
+    with pytest.raises(ValueError, match="cache_size"):
+        ProblyGame(3, ProblyPredictor(represent), cache_size=cache_size)
+    assert represent.calls == 0
+
+
+def test_lru_eviction_recomputes_identical_values():
+    represent = _CountingRepresentation()
+    game = ProblyGame(3, ProblyPredictor(represent), cache_size=1)
+    first = np.array([[1, 0, 0]], dtype=bool)
+    second = np.array([[0, 1, 0]], dtype=bool)
+    expected = game(first)
+    game(second)
+    before_repeat = represent.calls
+    np.testing.assert_array_equal(game(first), expected)
+    assert represent.calls > before_repeat
+
+
+def test_lru_hit_survives_cache_clear_from_another_output_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    main_thread = current_thread()
+    reader_looked_up_value = Event()
+    resume_reader = Event()
+    lock = Lock()
+
+    class ObservedCacheLock:
+        def __enter__(self) -> None:
+            if current_thread() is main_thread and lock.locked():
+                resume_reader.set()
+            lock.acquire()
+
+        def __exit__(self, *_: object) -> None:
+            lock.release()
+
+    class PausedCache(OrderedDict[bytes, dict[str, float]]):
+        @override
+        def move_to_end(self, key: bytes, last: bool = True) -> None:
+            if current_thread() is not main_thread:
+                reader_looked_up_value.set()
+                assert resume_reader.wait(timeout=5)
+            super().move_to_end(key, last=last)
+
+        @override
+        def clear(self) -> None:
+            super().clear()
+            resume_reader.set()
+
+    monkeypatch.setattr(_games, "OrderedDict", PausedCache)
+    monkeypatch.setattr(_games, "_COALITION_CACHE_LOCK", ObservedCacheLock(), raising=False)
+    predictor = ProblyPredictor(_sample_model)
+    game = ProblyGame(3, predictor, cache_size=3)
+    sibling = game.for_output("epistemic")
+    coalition = np.array([[True, False, True]])
+    expected = game(coalition)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        read = pool.submit(game, coalition)
+        try:
+            assert reader_looked_up_value.wait(timeout=5)
+            # Resume the hit when clear locks the cache or has already removed the entry.
+            sibling.clear_cache()
+        finally:
+            resume_reader.set()
+        np.testing.assert_array_equal(read.result(timeout=5), expected)
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+@pytest.mark.parametrize("image_game", [True, False])
+def test_output_views_keep_separate_precomputations_and_zero_baseline_centering(
+    normalize, image_game
+):
+    def quantify(rows):
+        score = rows.reshape(len(rows), -1).mean(axis=1)
+        return {"zero_baseline": score, "nonzero_baseline": score + 5}
+
+    predictor = ProblyPredictor(lambda rows: rows, output="zero_baseline", quantifier=quantify)
+    if image_game:
+        game = ImageProblyGame(
+            np.ones((2, 2, 3), dtype=np.uint8),
+            predictor,
+            regions=np.array([[0, 0], [1, 1]]),
+            fill="black",
+            normalize=normalize,
+        )
+    else:
+        game = ProblyGame(2, predictor, normalize=normalize)
+    game.precompute()
+    assert game.precomputed
+    view = game.for_output("nonzero_baseline")
+    assert not view.precomputed
+    assert view(view.empty_coalition)[0] == pytest.approx(0 if normalize else 5)
+    assert view(view.grand_coalition)[0] == pytest.approx(1 if normalize else 6)
+    assert game(game.grand_coalition)[0] == pytest.approx(1)
+    assert game.n_values_stored == 4
+
+
+def _shapley_oracle(values, n_players):
+    scores = np.zeros(n_players)
+    for player in range(n_players):
+        for mask in range(2**n_players):
+            if mask & (1 << player):
+                continue
+            size = mask.bit_count()
+            weight = factorial(size) * factorial(n_players - size - 1) / factorial(n_players)
+            scores[player] += weight * (values[mask | (1 << player)] - values[mask])
+    return scores
+
+
+def _pair_sii_oracle(values, n_players, pair):
+    pair_mask = sum(1 << player for player in pair)
+    score = 0.0
+    for mask in range(2**n_players):
+        if mask & pair_mask:
+            continue
+        size = mask.bit_count()
+        weight = factorial(size) * factorial(n_players - size - 2) / factorial(n_players - 1)
+        difference = (
+            values[mask | pair_mask]
+            - values[mask | (1 << pair[0])]
+            - values[mask | (1 << pair[1])]
+            + values[mask]
+        )
+        score += weight * difference
+    return score
+
+
+def test_exact_shapley_and_interactions_match_exhaustive_oracles_and_decompose():
+    game = ProblyGame(3, ProblyPredictor(_sample_model, base=2))
+    coalitions = _coalitions()
+    explanations = {}
+    for output in ("total", "aleatoric", "epistemic"):
+        view = game.for_output(output)
+        values = view(coalitions)
+        shapley = view.exact_values(index="SV", order=1)
+        scores = np.array([shapley[(player,)] for player in range(3)])
+        np.testing.assert_allclose(scores, _shapley_oracle(values, 3), atol=1e-12)
+        assert scores.sum() == pytest.approx(values[-1] - values[0], abs=1e-12)
+        interactions = view.exact_values(index="SII", order=2)
+        for pair in combinations(range(3), 2):
+            assert interactions[pair] == pytest.approx(_pair_sii_oracle(values, 3, pair), abs=1e-12)
+        explanations[output] = (shapley, interactions)
+
+    for position in range(2):
+        for interaction in explanations["total"][position].interaction_lookup:
+            assert explanations["total"][position][interaction] == pytest.approx(
+                explanations["aleatoric"][position][interaction]
+                + explanations["epistemic"][position][interaction],
+                abs=1e-12,
+            )
+
+
+@pytest.mark.parametrize("fill", ["black", "mean"])
+def test_image_game_masks_exact_regions_before_prediction_and_centers_baseline(fill):
+    image = np.arange(18, dtype=np.uint8).reshape(2, 3, 3) * 10
+    regions = np.array([[0, 0, 1], [0, 2, 2]])
+    seen = []
+
+    def represent(images):
+        seen.extend(image.copy() for image in images)
+        brightness = images.mean(axis=(1, 2, 3)) / 255
+        return create_categorical_distribution(np.stack([brightness, 1 - brightness], axis=-1))
+
+    game = ImageProblyGame(
+        image,
+        ProblyPredictor(represent, output="probability", class_index=0),
+        regions=regions,
+        fill=fill,
+    )
+    coalition = np.array([True, False, True])
+    expected = image.copy()
+    fill_color = np.zeros(3) if fill == "black" else image.reshape(-1, 3).mean(0).round()
+    expected[regions == 1] = fill_color.astype(np.uint8)
+    np.testing.assert_array_equal(game.masked_image(coalition), expected)
+    assert game(game.empty_coalition)[0] == pytest.approx(0.0)
+    expected_baseline = fill_color.mean() / 255
+    assert game.empty_value == pytest.approx(expected_baseline)
+    assert game(coalition.reshape(1, -1))[0] == pytest.approx(
+        expected.mean() / 255 - expected_baseline
+    )
+    assert any(np.array_equal(masked, expected) for masked in seen)
+
+
+def test_image_output_views_keep_image_masking_and_share_cache():
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    regions = np.array([[0, 0], [1, 2]])
+    calls = []
+
+    def represent(images):
+        calls.append(images.copy())
+        return _sample_model(images.mean(axis=(1, 2)) / 255)
+
+    game = ImageProblyGame(image, ProblyPredictor(represent), regions=regions, fill="black")
+    other = game.for_output("epistemic")
+    coalition = np.array([[1, 0, 1]], dtype=bool)
+    game(coalition)
+    before_other = len(calls)
+    assert isinstance(other, ImageProblyGame)
+    assert other(coalition).shape == (1,)
+    assert len(calls) == before_other
+    np.testing.assert_array_equal(game.masked_image(coalition[0]), other.masked_image(coalition[0]))
+
+
+def test_image_game_owns_snapshots_of_image_regions_and_fill():
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    regions = np.array([[0, 0], [1, 2]])
+    fill = np.full_like(image, 128)
+    predictor = ProblyPredictor(
+        lambda rows: rows,
+        output="brightness",
+        quantifier=lambda rows: {"brightness": rows.mean(axis=(1, 2, 3))},
+    )
+    game = ImageProblyGame(image, predictor, regions=regions, fill=fill)
+    coalition = np.array([[1, 0, 1]], dtype=bool)
+    expected_image = game.masked_image(coalition[0]).copy()
+    expected_value = game(coalition)
+    image[:] = 255
+    regions[:] = 0
+    fill[:] = 0
+    game.clear_cache()
+    np.testing.assert_array_equal(game.masked_image(coalition[0]), expected_image)
+    np.testing.assert_array_equal(game(coalition), expected_value)
+
+
+@pytest.mark.parametrize("regions", [np.zeros((1, 2), dtype=int), np.array([[0, 2], [0, 2]])])
+def test_invalid_image_regions_fail_before_model_evaluation(regions):
+    represent = _CountingRepresentation()
+    with pytest.raises(ValueError):
+        ImageProblyGame(
+            np.zeros((2, 2, 3), dtype=np.uint8), ProblyPredictor(represent), regions=regions
+        )
+    assert represent.calls == 0

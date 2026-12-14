@@ -454,11 +454,11 @@
     const kind = drawName === "Dropout draw" ? "dropout draws" : "ensemble heads";
     rail.setAttribute(
       "aria-label",
-      `${label}: ${members.length} ${kind} from ${formatProbability(Math.min(...members))} to ${formatProbability(Math.max(...members))}; mean ${formatProbability(P[index])}`,
+      `${label}: ${members.length} ${kind} from ${memberPercentage.format(Math.min(...members))} to ${memberPercentage.format(Math.max(...members))}; mean ${formatProbability(P[index])}`,
     );
     for (const [member, value] of members.entries()) {
       const mark = element("span", "dot");
-      mark.title = `${drawName} ${member + 1} · ${formatProbability(value)}`;
+      mark.title = `${drawName} ${member + 1} · ${memberPercentage.format(value)}`;
       mark.style.setProperty("--probly-position", `${100 * value}%`);
       mark.style.setProperty("--probly-vertical", `${25 + 25 * (member % 3)}%`);
       rail.append(mark);

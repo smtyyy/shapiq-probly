@@ -91,8 +91,10 @@ the trained first head and the same random seed for each input.
 
 Sphinx copies the [published browser assets](../assets/) without running the training
 or packing scripts. A fresh checkout is enough to view the static demo. Repacking the
-exact published numbers requires the original unrounded local predictions. The
-rounded rows in the browser cannot reconstruct those files. For the fine grid only
+exact published numbers requires the original unrounded local predictions. Scores
+and map values retain their full precision so the browser can subtract scores
+before rounding a difference. Member probabilities are stored to seven decimal
+places for display only (five decimal places in percent). For the fine grid only
 the four saved inputs are displayed alongside the estimated global explanations.
 
 Keep all four `*-parts.npz` files, `garage-fine.npz`, `study.json` and `coverage.npz`
@@ -116,6 +118,12 @@ Compare the staged files in `results/web/` with `assets/` before copying a compl
 new set there. Update the gallery, scene configuration, metrics in the prose and any
 questions affected by changed model outputs together. Keep the scripts and stylesheet
 in `assets/`. Verify the rendered pages with the project documentation build.
+
+Check rounding near a display boundary after repacking. With the published Garage
+Solo ensemble, compare Dog on regions 3 and 4 (A) with regions 0, 1, 2, 6 and 8 (B).
+The change is +31.56 percentage points. For Lamp with MC dropout and named regions
+0, 1, 2, 3, 5 and 9 visible, EU is 0.0136 nats. Premature rounding of the archived
+scores changes the last digit in both cases. Review these examples after a new fit.
 
 ## Preview new 6×6 inputs locally
 

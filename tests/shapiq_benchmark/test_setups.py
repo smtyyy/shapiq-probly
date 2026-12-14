@@ -41,6 +41,9 @@ from shapiq_benchmark.setups import (
 )
 
 _SYNTHETIC_GAMES = {"DummyGame", "RandomTableGame", "SOUM", "UnanimityGame"}
+# These adapters take caller-defined representation pipelines, not registered model names.
+# Their direct Benchmark(game) integration is checked in test_probly.py.
+_CALLER_DEFINED_GAMES = {"ProblyGame", "ImageProblyGame"}
 
 # setups that build offline (registered synthetic datasets and scikit-learn's breast cancer)
 OFFLINE: dict[str, tuple[Setup, type[Game]]] = {
@@ -124,7 +127,7 @@ def test_every_named_problem_game_has_one_setup() -> None:
         for name in sg.__all__
         if isinstance(game := getattr(sg, name), type)
         and issubclass(game, Game)
-        and name not in _SYNTHETIC_GAMES
+        and name not in _SYNTHETIC_GAMES | _CALLER_DEFINED_GAMES
     }
     built = {game.__name__ for _, game in OFFLINE.values()} | {
         "ImageClassifier",  # tested below with a stand-in model

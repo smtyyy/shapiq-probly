@@ -136,6 +136,8 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - From the full image, open **Input options** and toggle region 0 twice. The first
   activation must hide exactly that region. The second restores the original values.
   Repeat on the image and in the training comparison. Moving focus alone keeps the input.
+- Hover over several regions, then move directly to a numbered button. The buttons
+  must stay in place as the preview changes or disappears. Check the pair view too.
 - Close **Prediction details**, switch from Dog to Lamp, then reopen the panel. The
   first visible frame must already show Lamp. In MC dropout mode, check the 32 dots
   against the list, especially when many predictions are near the same endpoint.
@@ -171,6 +173,10 @@ layout. The server binds to loopback. It advertises the matching layout version 
 the response for the measured presets. Only then can the browser request arbitrary
 Boolean masks from the local model. The static site offers the measured presets
 and global maps without making inference requests.
+
+With **Input options** open, toggle a region outside the presets and inspect the
+live status. Once the model responds, the current score should be announced. Switch
+to the other input while waiting and check that the late response leaves it selected.
 
 The server checks the built layout, model revision, prediction archive and fitted
 head fingerprint. It needs the local files `results/garage-fine.npz` and

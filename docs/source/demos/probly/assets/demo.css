@@ -825,8 +825,19 @@
   font-weight: 650;
 }
 
+/* Keep the controls below the maps in place when the pointer leaves a region. */
+.probly-demo-map-caption {
+  display: grid;
+}
+
+.probly-demo-map-caption > * {
+  grid-area: 1 / 1;
+}
+
 .probly-demo-map-preview,
 .probly-demo-map-readout,
+.probly-demo-map-hover,
+.probly-demo-map-hint,
 .probly-demo-map-scope {
   font-size: 0.82rem;
   line-height: 1.35;
@@ -834,12 +845,14 @@
 }
 
 .probly-demo-map-preview,
-.probly-demo-map-readout {
+.probly-demo-map-readout,
+.probly-demo-map-hover {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.probly-demo-map-scope {
+.probly-demo-map-scope,
+.probly-demo-map-hint {
   color: var(--probly-muted);
 }
 

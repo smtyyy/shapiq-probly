@@ -506,10 +506,28 @@
     return measure === "P" ? formatProbability(value) : formatNats(value);
   }
 
-  function mapScope(exact) {
-    return exact
+  function mapDetails(exact) {
+    const hint = exact
       ? "The map uses all region combinations and stays fixed as you edit the input."
       : "The map uses the same sampled combinations and stays fixed as you edit the input.";
+    const body = element("div", "pane-body");
+    const legend = element("div");
+    const caption = element("div", "map-caption");
+    const selection = element("div", "pane-body");
+    const readout = element("p", "map-readout");
+    const scope = element("p", "map-scope");
+    const hover = element("p", "map-hover");
+    selection.append(readout, element("p", "map-hint", hint));
+    caption.append(selection, hover);
+    body.append(legend, caption, scope);
+    return {
+      body, legend, readout, scope,
+      previewRegion(text) {
+        hover.hidden = !text;
+        hover.textContent = text ? `Preview · ${text}` : "";
+        selection.style.visibility = text ? "hidden" : "";
+      },
+    };
   }
 
   function scoreTable(reference, current, active, difference) {
@@ -788,6 +806,7 @@
       const scene = sceneById(data, sceneField.select.value);
       const layout = scene.layouts.find(({ id }) => id === layoutField.select.value);
       const revision = ++sequence;
+      announcement.textContent = "";
       content.replaceChildren();
       targets.replaceChildren();
       targetHelp.hidden = true;
@@ -971,7 +990,7 @@
       });
       measureOptions.append(...measureButtons.map(([, control]) => control));
       const mapControls = element("div", "pane-controls");
-      const readout = element("p", "map-readout");
+      const { body, legend, scope, readout, previewRegion } = mapDetails(game.exact);
       const mapPreview = element("p", "map-preview");
       mapControls.append(mapPreview, measureOptions);
 
@@ -995,11 +1014,7 @@
       const scoreMap = map(scene, game, false, {
         choose: chooseRegion, point: pointAt, overlay: true,
       });
-      const legend = element("div");
-      const scope = element("p", "map-scope");
-      const mapBody = element("div", "pane-body");
-      mapBody.append(legend, readout, scope);
-      explanation.append(heading, mapControls, scoreMap.frame, mapBody);
+      explanation.append(heading, mapControls, scoreMap.frame, body);
       const contrast = element("div", "stack probly-demo-pair-contrast");
       const diagnostics = element("div");
       const workspaceDetails = element("div", "stack probly-demo-workspace-details");
@@ -1078,7 +1093,9 @@
           for (const key of missing.keys()) failedMasks.set(key, message);
         }).finally(() => {
           for (const key of missing.keys()) pendingMasks.delete(key);
-          if (workspace.isConnected) renderReadouts();
+          if (!workspace.isConnected) return;
+          renderReadouts();
+          if (missing.has(coalitionKey(state.visible, players.length))) announceInput();
         });
       }
 
@@ -1119,6 +1136,12 @@
       function visibleInputLabel() {
         const description = describeVisible(state.visible, players.length);
         return comparing() ? `Editing ${state.active} · ${description}` : description;
+      }
+
+      function announceInput() {
+        announcement.textContent = predictionFor(state.visible).sample
+          ? `${visibleInputLabel()}. ${feedback.textContent}`
+          : visibleInputLabel();
       }
 
       function renderInput() {
@@ -1257,7 +1280,7 @@
         const kind = game.exact
           ? `${players.length} regions · ${2 ** players.length} coalitions`
           : `${players.length} regions · estimated contributions`;
-        scope.textContent = `Empty input ${baseline} · full image ${full}. ${kind}. ${mapScope(game.exact)}`;
+        scope.textContent = `Empty input ${baseline} · full image ${full}. ${kind}.`;
         const detailsWasOpen = diagnostics.firstElementChild?.open;
         diagnostics.replaceChildren(approximationChecks(game, methodField.select.value, label, measure, pairs));
         if (detailsWasOpen && diagnostics.firstElementChild) diagnostics.firstElementChild.open = true;
@@ -1276,14 +1299,17 @@
         const pairs = view === "pairs";
         highlightRegion();
         const sample = getSample();
-        const id = pointed ?? (pairs ? partner : focus);
-        const value = pairs
-          ? pairedValues(sample.pairs[measure], players.length, focus)[id]
-          : sample.sv[measure][id];
-        const label = pairs ? `Regions ${focus} and ${id}` : regionName(game, id);
-        const valueText = value === undefined ? "Select a different partner" : `${contribution(value, measure)}\u00a0${unit(measure)}`;
-        readout.hidden = pointed === null && (pairs || label === `Region ${id}`);
-        readout.textContent = `${pointed === null ? "" : "Preview · "}${label}: ${valueText}`;
+        const values = pairs
+          ? pairedValues(sample.pairs[measure], players.length, focus)
+          : sample.sv[measure];
+        function describe(id) {
+          const label = pairs ? `Regions ${focus} and ${id}` : regionName(game, id);
+          if (pairs && id === focus) return `${label}: Select a different partner`;
+          return `${label}: ${contribution(values[id], measure)}\u00a0${unit(measure)}`;
+        }
+        readout.hidden = pairs || regionName(game, focus) === `Region ${focus}`;
+        readout.textContent = describe(pairs ? partner : focus);
+        previewRegion(pointed === null ? "" : describe(pointed));
       }
 
       function pairSelections() {
@@ -1368,7 +1394,7 @@
       function selectInput(side) {
         state.active = side;
         updateVisible();
-        announcement.textContent = visibleInputLabel();
+        announceInput();
       }
 
       function changeVisible(ids, control) {
@@ -1377,7 +1403,7 @@
           state.masks[state.active] = [...ids];
           updateVisible();
         });
-        announcement.textContent = `${visibleInputLabel()}. ${feedback.textContent}`;
+        announceInput();
       }
 
       function toggleRegion(id, control = sketch.frame) {
@@ -1542,7 +1568,6 @@
       element("h3", "pane-heading", `${label} predictions`),
       element("p", "caption", `Verified absent in the full image · Seed ${evaluation.sample_seed}`),
       scores,
-      element("p", "map-scope", mapScope(game.exact)),
     );
 
     const input = element("section", "stack probly-demo-input-pane");
@@ -1570,15 +1595,12 @@
     const explanation = element("section", "stack probly-demo-map-pane");
     const explain = selectField("Explain coverage");
     populate(explain.select, [[methodBefore, "Limited"], [methodAfter, "Broader"], ["difference", "Difference"]], "difference");
-    const readout = element("p", "map-readout");
+    const { body, legend, scope, readout, previewRegion } = mapDetails(game.exact);
     const mapControls = element("div", "pane-controls");
     const preview = element("p", "map-preview");
     mapControls.append(explain.field, preview);
     const heat = map(scene, game, false, { choose: chooseRegion, point: pointAt, overlay: true });
     heat.frame.setAttribute("role", "img");
-    const mapBody = element("div", "pane-body");
-    const legend = element("div");
-    const scope = element("p", "map-scope");
     const picker = selectField("Inspect coverage region");
     const regionChoices = game.names.map((_, id) => [String(id), regionName(game, id)]);
     populate(picker.select, regionChoices);
@@ -1586,8 +1608,7 @@
     const overlayField = imageOverlay(false);
     overlayField.control.addEventListener("change", () => heat.overlay(overlayField.control.checked));
     mapOptions.append(element("summary", "", "Map options"), picker.field, overlayField);
-    mapBody.append(legend, readout, scope);
-    explanation.append(element("h3", "pane-heading", "Epistemic (EU) · Shapley values"), mapControls, heat.frame, mapBody);
+    explanation.append(element("h3", "pane-heading", "Epistemic (EU) · Shapley values"), mapControls, heat.frame, body);
     const panes = element("div", "panes");
     panes.append(input, explanation);
 
@@ -1696,9 +1717,9 @@
 
     function renderFocus() {
       highlightRegion();
-      const id = pointed ?? focus;
-      const prefix = pointed === null ? "" : "Preview · ";
-      readout.textContent = `${prefix}${regionName(game, id)}: ${contribution(values[id], "EU")} nats`;
+      const describe = (id) => `${regionName(game, id)}: ${contribution(values[id], "EU")} nats`;
+      readout.textContent = describe(focus);
+      previewRegion(pointed === null ? "" : describe(pointed));
     }
 
     function pointAt(id) {

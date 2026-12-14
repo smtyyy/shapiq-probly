@@ -10,8 +10,8 @@ Applications
    .. container:: shapiq-gallery-hero-text
 
       Shapley values and interactions for foundation models and real tasks: the tabular foundation
-      model TabPFN, a sentiment classifier whose players are tokens, and the attribution of
-      confounding bias in a causal effect estimate to the covariates.
+      model TabPFN, a sentiment classifier whose players are tokens, predictive uncertainty over
+      vision transformer patches, and confounding bias in a causal effect estimate.
 
       The games come from ``shapiq_games``, and some examples download a pretrained model on first
       use. They show how to choose the players and the value of a coalition for a new kind of data.

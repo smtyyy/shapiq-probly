@@ -1,18 +1,18 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -1102,6 +1102,18 @@ version = "25.12.19"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl", hash = "sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4", size = 26661, upload-time = "2025-12-19T23:16:13.622Z" },
+]
+
+[[package]]
+name = "flextype"
+version = "0.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9e/1f/c54cf86d2af47f1c89d1dcb9ac9b59dc172099751a3947b11095b857f5fd/flextype-0.4.1.tar.gz", hash = "sha256:f1b31a08b3d64a448dc7c5087b0be3433b4d40049756312ffc3b58aef045f5eb", size = 41943, upload-time = "2026-11-22T23:35:50.17Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cf/a8/8bdec7171c0df0fc733470d426fc630ece57aa1f5bee7c13e6371fd8752b/flextype-0.4.1-py3-none-any.whl", hash = "sha256:49ca15ffd03b013369dd38a87093ebdcf6bc88ea8d3cd552ac7f9763d65c7c60", size = 41324, upload-time = "2026-11-22T23:35:49.033Z" },
 ]
 
 [[package]]
@@ -2521,6 +2533,18 @@ wheels = [
 ]
 
 [[package]]
+name = "mpltern"
+version = "1.0.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/55/f5f15d0eabe2c723f74d3dfd3f130181e7938f784ab9ba8b823e6aab2b5e/mpltern-1.0.5.tar.gz", hash = "sha256:86f60a883d64d0de0e9af044fb4f7b7d5d1025fdef54e631c1c2691c60f4b2f6", size = 1368368, upload-time = "2026-06-26T21:09:12.312Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/47/34/2fd8494bc838cf4aee9883d18231b20e9821edc943f0634475964d460107/mpltern-1.0.5-py3-none-any.whl", hash = "sha256:120ab48aed0c1913205d1424714b98e705037527075ef06073f90a7afbabeb29", size = 36723, upload-time = "2026-06-26T21:09:11.398Z" },
+]
+
+[[package]]
 name = "mpmath"
 version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2850,6 +2874,48 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/6d/fd/91545e604bc3dad7dca9ed03284086039b294c6b3d75c0d2fa45f9e9caf3/nbformat-5.10.4.tar.gz", hash = "sha256:322168b14f937a5d11362988ecac2a4952d3d8e3a2cbeb2319584631226d5b3a", size = 142749, upload-time = "2024-04-04T11:20:37.371Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/82/0340caa499416c78e5d8f5f05947ae4bc3cba53c9f038ab6e9ed964e22f1/nbformat-5.10.4-py3-none-any.whl", hash = "sha256:3b48d6c8fbca4b299bf3982ea7db1af21580e4fec269ad087b9e81588891200b", size = 78454, upload-time = "2024-04-04T11:20:34.895Z" },
+]
+
+[[package]]
+name = "ndlike"
+version = "0.4.1"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
+    "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+dependencies = [
+    { name = "flextype" },
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/51/86/a43b5a0498b52e7b4d2c2f994793e997b740b3e31fc16904e091a7184a45/ndlike-0.4.1.tar.gz", hash = "sha256:ea39f1b70615b72b23d29b7f683e7cfdce24d329f466d079aca2afbec723053b", size = 61375, upload-time = "2026-11-12T13:18:01.282Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f7/dc/5d8c8621b1952d737bc038a976ff26faf4da9ed3050015e125cb4d5e3133/ndlike-0.4.1-py3-none-any.whl", hash = "sha256:25bbc7b43b8ef1630453038866fa297e1287fe8362ac862716a7d5b86f3f583a", size = 66215, upload-time = "2026-11-12T13:18:00.048Z" },
+]
+
+[[package]]
+name = "ndlike"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
+    "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
+    "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+dependencies = [
+    { name = "flextype" },
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/31/a88956c0749390315ad33c1cfabf680d66fac1a6617dd6922169fc1eea7d/ndlike-0.8.0.tar.gz", hash = "sha256:12a2b1450a77de43afdec8efa929e1839d028c2d55f9892f8f1e57e1672d6c8d", size = 101926, upload-time = "2026-11-24T06:05:08.54Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/eb/90/04851ef4df49f09e16b36b4865b850863d4fb6eb136c5f0a3f77cd0ac793/ndlike-0.8.0-py3-none-any.whl", hash = "sha256:184859bf25860e0ac942885298e4dfd948886e2bf8adfa8ac491ee2264b2267f", size = 109047, upload-time = "2026-11-24T06:05:07.127Z" },
 ]
 
 [[package]]
@@ -3672,6 +3738,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/40/f1/6d86a29246dfd2e9b6237f0b5823717f60cad94d47ddc26afa916d21f525/pre_commit-4.5.1.tar.gz", hash = "sha256:eb545fcff725875197837263e977ea257a402056661f09dae08e4b149b030a61", size = 198232, upload-time = "2025-12-16T21:14:33.552Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5d/19/fd3ef348460c80af7bb4669ea7926651d1f95c23ff2df18b9d24bab4f3fa/pre_commit-4.5.1-py2.py3-none-any.whl", hash = "sha256:3b3afd891e97337708c1674210f8eba659b52a38ea5f822ff142d10786221f77", size = 226437, upload-time = "2025-12-16T21:14:32.409Z" },
+]
+
+[[package]]
+name = "probly"
+version = "0.9.2.dev72+g1189b3aef"
+source = { git = "https://github.com/pwhofman/probly.git?rev=1189b3aef174b4aa4d5755de1cddbd1733a8b200#1189b3aef174b4aa4d5755de1cddbd1733a8b200" }
+dependencies = [
+    { name = "flextype" },
+    { name = "matplotlib" },
+    { name = "mpltern" },
+    { name = "ndlike", version = "0.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "ndlike", version = "0.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+    { name = "numpy" },
+    { name = "scipy" },
+    { name = "tqdm" },
 ]
 
 [[package]]
@@ -5050,6 +5131,14 @@ graph = [
     { name = "torch", version = "2.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
     { name = "torch-geometric", marker = "python_full_version < '3.15'" },
 ]
+probly = [
+    { name = "probly" },
+]
+probly-torch = [
+    { name = "probly" },
+    { name = "torch", version = "2.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
+]
 proxy = [
     { name = "catboost", marker = "python_full_version < '3.15'" },
     { name = "lightgbm" },
@@ -5175,6 +5264,7 @@ requires-dist = [
     { name = "optuna", marker = "extra == 'benchmark'" },
     { name = "pandas" },
     { name = "pillow" },
+    { name = "probly", marker = "extra == 'probly'", git = "https://github.com/pwhofman/probly.git?rev=1189b3aef174b4aa4d5755de1cddbd1733a8b200" },
     { name = "protobuf", marker = "extra == 'games'" },
     { name = "requests" },
     { name = "scikit-image", marker = "python_full_version < '3.15' and extra == 'games'" },
@@ -5182,11 +5272,13 @@ requires-dist = [
     { name = "scipy" },
     { name = "sentencepiece", marker = "extra == 'games'" },
     { name = "shapiq", extras = ["games"], marker = "extra == 'benchmark'" },
+    { name = "shapiq", extras = ["probly"], marker = "extra == 'probly-torch'" },
     { name = "smac", marker = "extra == 'proxy'" },
     { name = "sparse-transform", marker = "extra == 'sparse'" },
     { name = "tabpfn", marker = "extra == 'games'", specifier = ">=6.0" },
     { name = "torch", marker = "python_full_version < '3.15' and extra == 'graph'" },
     { name = "torch", marker = "extra == 'games'" },
+    { name = "torch", marker = "extra == 'probly-torch'" },
     { name = "torch", marker = "extra == 'shapleig'", specifier = ">=2.9.1" },
     { name = "torch-geometric", marker = "python_full_version < '3.15' and extra == 'games'", specifier = ">=2.8" },
     { name = "torch-geometric", marker = "python_full_version < '3.15' and extra == 'graph'", specifier = ">=2.8" },
@@ -5199,7 +5291,7 @@ requires-dist = [
     { name = "xgboost", marker = "extra == 'games'" },
     { name = "xgboost", marker = "extra == 'proxy'" },
 ]
-provides-extras = ["graph", "tree", "sparse", "proxy", "shapleig", "games", "benchmark"]
+provides-extras = ["probly", "probly-torch", "graph", "tree", "sparse", "proxy", "shapleig", "games", "benchmark"]
 
 [package.metadata.requires-dev]
 all-ml = [
@@ -5789,10 +5881,10 @@ resolution-markers = [
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
@@ -5923,10 +6015,10 @@ resolution-markers = [
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [

@@ -46,8 +46,18 @@ takes too long or needs too large a model to run with the docs, and it shows wha
       model evaluations. Build your own molecule and watch your browser compute exact interactions
       live.
 
+   .. grid-item-card:: Explaining predictive uncertainty
+      :link: probly/index
+      :link-type: doc
+      :img-top: /_static/images/hero_probly_demo.png
+      :img-alt: Numbered regions of Garage Solo colored by their contributions to model disagreement, next to the ensemble's predictions for Hat.
+
+      Choose a prediction, compare visible regions, and explain what makes the
+      individual models uncertain or makes them disagree.
+
 .. toctree::
    :hidden:
 
    fixlip/index
    graphshapiq-explorer/index
+   probly/index

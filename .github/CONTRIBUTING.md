@@ -234,9 +234,12 @@ Before implementing uncertainty logic, search the selected probly revision for p
 provides entropy/variance and total/aleatoric/epistemic decompositions; shapiq already has coalition
 algorithms. Prefer a thin integration between them. Document why new logic is required.
 
-The atlas pins an official source revision in `build_tools/atlas/reference.toml` for reading only.
-Remove that file when adding the optional probly extra. The atlas then checks the exact upstream
-revision against the dependency and lockfile. Keep the 100-column policy and optional backends.
+The optional `probly` extra uses the Git revision pinned in [pyproject.toml](../pyproject.toml) and
+resolved in [uv.lock](../uv.lock). Agree a reproducible revision before changing the pin. Use
+portable dependency sources in committed configuration. Shapiq's 100-column formatting applies
+here. Keep Torch and JAX optional at import time. A public package upload requires a dependency
+that the package index can resolve.
+The atlas reads this locked revision directly and rejects a conflicting reference pin.
 
 For package changes, test uncertainty sample axes, weights, log base, deterministic seeds, finite
 scalar outputs and decomposition identities. Add new package games to

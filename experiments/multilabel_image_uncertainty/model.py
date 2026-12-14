@@ -1,4 +1,4 @@
-"""Frozen ViT features and masked-label training for two presence predictions."""
+"""Frozen ViT features, masked-label training, and paired uncertainty games."""
 
 from __future__ import annotations
 
@@ -6,13 +6,15 @@ import inspect
 import platform
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 import numpy as np
+import pandas as pd
 import torch
+from experiments._shared.regions import all_coalitions
 from experiments._shared.runtime import (
     RuntimeInfo,
     available_feature_backends,
@@ -37,7 +39,9 @@ from torch.nn.functional import binary_cross_entropy_with_logits
 from torch.utils.data import DataLoader, TensorDataset
 from transformers import ViTForImageClassification, ViTImageProcessor
 
-from shapiq_games.probly import torch_cpu_context
+from shapiq import InteractionValues, KernelSHAP, KernelSHAPIQ
+from shapiq_benchmark import Benchmark, run
+from shapiq_games.probly import ProblyGame, ProblyPredictor, torch_cpu_context
 from shapiq_games.vision import ViTRegionEncoder
 
 if TYPE_CHECKING:
@@ -46,9 +50,16 @@ if TYPE_CHECKING:
     from experiments._shared.runtime import HeadCheckpoint
     from numpy.typing import ArrayLike, NDArray
 
+    from shapiq.typing import CoalitionMatrix, FloatVector
+    from shapiq_games.vision import ViTRegionFeatures
 
 type RGBImage = NDArray[np.uint8]
+type Mode = Literal["remove", "mask", "blur", "gray"]
 type Method = Literal["ensemble", "mc_dropout"]
+type Measure = Literal["probability", "total", "aleatoric", "epistemic"]
+
+METHODS: tuple[Method, ...] = ("ensemble", "mc_dropout")
+MEASURES: tuple[Measure, ...] = ("probability", "total", "aleatoric", "epistemic")
 
 
 @dataclass(frozen=True)
@@ -70,13 +81,23 @@ class Config:
     patience: int = 5
     learning_rate: float = 1e-3
     weight_decay: float = 1e-4
+    grid: tuple[int, int] = (3, 3)
+    modes: tuple[Mode, ...] = ("remove", "mask", "blur")
+    budgets: tuple[int, ...] = (64, 128, 256, 512)
+    benchmark_seeds: tuple[int, ...] = (0, 1, 2)
 
     def __post_init__(self) -> None:
         """Reject invalid settings before loading checkpoint weights or fitting heads."""
+        if any(size < 1 for size in self.grid) or not 2 <= self.grid[0] * self.grid[1] <= 9:
+            msg = "The exact explanation requires between two and nine players."
+            raise ValueError(msg)
+        if not self.modes or len(set(self.modes)) != len(self.modes):
+            msg = "Select at least one mode without duplicates."
+            raise ValueError(msg)
         if len(self.head_seeds) < 2 or len(set(self.head_seeds)) != len(self.head_seeds):
             msg = "Supply at least two distinct head seeds."
             raise ValueError(msg)
-        if min(self.seed, self.mc_seed, *self.head_seeds) < 0:
+        if min(self.seed, self.mc_seed, *self.head_seeds, *self.benchmark_seeds) < 0:
             msg = "Seeds must be nonnegative."
             raise ValueError(msg)
         if (
@@ -98,6 +119,13 @@ class Config:
             raise ValueError(msg)
         if not np.isfinite(self.weight_decay) or self.weight_decay < 0:
             msg = "Weight decay must be finite and nonnegative."
+            raise ValueError(msg)
+        if (
+            not self.budgets
+            or not self.benchmark_seeds
+            or any(not 1 <= budget <= 2 ** (self.grid[0] * self.grid[1]) for budget in self.budgets)
+        ):
+            msg = "Benchmark budgets must be positive and within the exact coalition count."
             raise ValueError(msg)
 
 
@@ -138,6 +166,50 @@ class FittedHeads:
     n_labels: int
     train_ids: tuple[str, ...]
     validation_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CoalitionFeatures:
+    """Batched encoder features and timings for an ordered set of unique coalition rows."""
+
+    features: torch.Tensor
+    coalitions: CoalitionMatrix
+    encoder_s: float
+    lookup_s: float
+    loaded_from_cache: bool
+    _rows: dict[bytes, int] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        """Index the original row order once, including sparse coalition selections."""
+        object.__setattr__(
+            self, "_rows", {row.tobytes(): i for i, row in enumerate(self.coalitions)}
+        )
+
+    def rows(self, query: CoalitionMatrix) -> list[int]:
+        """Resolve the query to cached row positions in the supplied order."""
+        return [self._rows[row.tobytes()] for row in np.asarray(query, dtype=bool)]
+
+    def inputs(self, query: CoalitionMatrix) -> torch.Tensor:
+        """Return the query features for CPU head evaluation."""
+        return self.features[self.rows(query)].double()
+
+
+@dataclass(frozen=True)
+class Explanation:
+    """Paired scalar games and exact values for one image, intervention, and method."""
+
+    image_id: str
+    mode: Mode
+    method: Method
+    target_ids: tuple[int, ...]
+    bound: ViTRegionFeatures
+    table: CoalitionFeatures
+    member_probabilities: NDArray[np.float64]
+    games: dict[str, ProblyGame]
+    scores: dict[str, FloatVector]
+    exact: dict[str, dict[str, InteractionValues]]
+    head_s: float
+    quantification_s: float
 
 
 def _load_backbone(
@@ -555,6 +627,70 @@ def predict_probabilities(
     return np.asarray(categorical_from_mean(_probability_sample(members)).probabilities)[..., 1]
 
 
+def coalition_features(
+    topic: Path,
+    encoder: ViTRegionEncoder,
+    runtime: RuntimeInfo,
+    config: Config,
+    *,
+    image_id: str,
+    image: RGBImage,
+    mode: Mode,
+    coalitions: CoalitionMatrix | None = None,
+) -> tuple[ViTRegionFeatures, CoalitionFeatures]:
+    """Cache complete or paired sparse coalition features without depending on the heads."""
+    if mode in ("remove", "mask"):
+        bound = encoder.bind(image, grid=config.grid, mask_strategy=mode)
+    elif mode in ("blur", "gray"):
+        bound = encoder.bind(image, grid=config.grid, fill=mode)
+    else:
+        msg = f"Unknown masking mode {mode!r}."
+        raise ValueError(msg)
+    query = (
+        all_coalitions(bound.n_players) if coalitions is None else np.array(coalitions, dtype=bool)
+    )
+    if (
+        query.ndim != 2
+        or query.shape[1] != bound.n_players
+        or not len(query)
+        or len(np.unique(query, axis=0)) != len(query)
+    ):
+        msg = "Supply a nonempty coalition table with unique rows and one column per player."
+        raise ValueError(msg)
+    query.setflags(write=False)
+    manifest = {
+        "schema": 1,
+        "encoder": _encoder_identity(config, runtime),
+        "image_id": image_id,
+        "image": digest(torch.from_numpy(bound.image.copy())),
+        "regions": digest(torch.from_numpy(bound.regions.copy())),
+        "mode": mode,
+        "coalitions": digest(torch.from_numpy(query.copy())),
+    }
+
+    def compute() -> Mapping[str, object]:
+        started = time.perf_counter()
+        computed = torch.from_numpy(bound(query))
+        return {"features": computed, "encoder_s": time.perf_counter() - started}
+
+    path = topic / "outputs" / "features" / f"coalitions_{digest(manifest)[:24]}.pt"
+    started = time.perf_counter()
+    payload, loaded = load_or_compute(path, manifest, compute)
+    elapsed = time.perf_counter() - started
+    return bound, CoalitionFeatures(
+        _feature_tensor(payload, len(query)),
+        query,
+        float(cast("float", payload["encoder_s"])),
+        elapsed if loaded else 0.0,
+        loaded,
+    )
+
+
+def output_name(target: int, measure: Measure) -> str:
+    """Name one fixed per-label scalar output unambiguously."""
+    return f"label:{target}:{measure}"
+
+
 def _quantification_arrays(
     representation: CategoricalDistributionSample,
 ) -> dict[str, NDArray[np.float64]]:
@@ -570,3 +706,162 @@ def _quantification_arrays(
 def quantify_members(members: NDArray[np.float64]) -> dict[str, NDArray[np.float64]]:
     """Quantify member probabilities into row-by-label P, TU, AU, and EU matrices."""
     return _quantification_arrays(_probability_sample(members))
+
+
+def _quantify_labels(
+    representation: CategoricalDistributionSample, target_ids: tuple[int, ...]
+) -> dict[str, FloatVector]:
+    outputs = _quantification_arrays(representation)
+    return {
+        output_name(target, measure): outputs[measure][:, target]
+        for target in target_ids
+        for measure in MEASURES
+    }
+
+
+def _explain_table(
+    image_id: str,
+    mode: Mode,
+    method: Method,
+    bound: ViTRegionFeatures,
+    table: CoalitionFeatures,
+    heads: FittedHeads,
+    config: Config,
+    target_ids: tuple[int, ...],
+) -> Explanation:
+    started = time.perf_counter()
+    members = member_probabilities(heads, table.features, config, method=method)
+    head_s = time.perf_counter() - started
+
+    def lookup(coalitions: CoalitionMatrix) -> NDArray[np.float64]:
+        return members[:, table.rows(coalitions), :]
+
+    def quantify(representation: CategoricalDistributionSample) -> dict[str, FloatVector]:
+        return _quantify_labels(representation, target_ids)
+
+    keys = [output_name(target, measure) for target in target_ids for measure in MEASURES]
+    started = time.perf_counter()
+    predictor = ProblyPredictor(
+        _probability_sample, preprocess=lookup, output=keys[0], quantifier=quantify
+    )
+    game = ProblyGame(bound.n_players, predictor, normalize=False, cache_size=len(table.coalitions))
+    games = {key: game.for_output(key) for key in keys}
+    scores = {key: view(table.coalitions) for key, view in games.items()}
+    quantification_s = time.perf_counter() - started
+    exact = {}
+    for key, view in games.items():
+        benchmark = Benchmark(view)
+        exact[key] = {
+            "SV": benchmark.exact_values("SV", 1),
+            "k-SII": benchmark.exact_values("k-SII", 2),
+        }
+        for values in exact[key].values():
+            np.testing.assert_allclose(values.baseline_value, scores[key][0], atol=1e-9)
+            np.testing.assert_allclose(
+                values.baseline_value
+                + sum(value for subset, value in values.dict_values.items() if subset),
+                scores[key][-1],
+                atol=1e-9,
+            )
+    for target in target_ids:
+        total = output_name(target, "total")
+        aleatoric = output_name(target, "aleatoric")
+        epistemic = output_name(target, "epistemic")
+        np.testing.assert_allclose(scores[total], scores[aleatoric] + scores[epistemic], atol=1e-10)
+        for index in ("SV", "k-SII"):
+            tu, au, eu = (exact[name][index] for name in (total, aleatoric, epistemic))
+            keys = sorted(tu.dict_values.keys() | au.dict_values.keys() | eu.dict_values.keys())
+            np.testing.assert_allclose(
+                [tu[key] for key in keys],
+                [au[key] + eu[key] for key in keys],
+                atol=1e-9,
+            )
+    return Explanation(
+        image_id,
+        mode,
+        method,
+        target_ids,
+        bound,
+        table,
+        members,
+        games,
+        scores,
+        exact,
+        head_s,
+        quantification_s,
+    )
+
+
+def explain_image(
+    topic: Path,
+    encoder: ViTRegionEncoder,
+    runtime: RuntimeInfo,
+    config: Config,
+    heads: FittedHeads,
+    *,
+    image_id: str,
+    image: RGBImage,
+    target_ids: Sequence[int] | None = None,
+) -> list[Explanation]:
+    """Explain fixed labels over identical coalitions with both uncertainty methods."""
+    targets = tuple(range(heads.n_labels)) if target_ids is None else tuple(target_ids)
+    if (
+        not targets
+        or len(set(targets)) != len(targets)
+        or min(targets) < 0
+        or max(targets) >= heads.n_labels
+    ):
+        msg = "Provide nonempty, unique label indices within the model's label vocabulary."
+        raise ValueError(msg)
+    results = []
+    for mode in config.modes:
+        bound, table = coalition_features(
+            topic, encoder, runtime, config, image_id=image_id, image=image, mode=mode
+        )
+        for method in METHODS:
+            result = _explain_table(image_id, mode, method, bound, table, heads, config, targets)
+            results.append(result)
+            print(f"{image_id} · {mode} · {method} · {len(table.coalitions)} coalitions")
+    for method in METHODS:
+        paired = [item for item in results if item.method == method]
+        for item in paired[1:]:
+            np.testing.assert_allclose(
+                item.member_probabilities[:, -1],
+                paired[0].member_probabilities[:, -1],
+                atol=1e-6,
+            )
+    return results
+
+
+def approximation_benchmarks(explanations: Sequence[Explanation], config: Config) -> pd.DataFrame:
+    """Benchmark scalar approximations against per-label exact values on cached games."""
+    frames = []
+    for item in explanations:
+        for target in item.target_ids:
+            for measure in MEASURES:
+                benchmark = Benchmark(item.games[output_name(target, measure)])
+                for index, order, estimator in (("SV", 1, KernelSHAP), ("k-SII", 2, KernelSHAPIQ)):
+                    frames.append(
+                        run(
+                            benchmark,
+                            [estimator],
+                            config.budgets,
+                            index=index,
+                            order=order,
+                            seeds=config.benchmark_seeds,
+                        ).assign(
+                            image_id=item.image_id,
+                            mode=item.mode,
+                            method=item.method,
+                            label_id=target,
+                            measure=measure,
+                        )
+                    )
+    if not frames:
+        msg = "At least one explanation is required to benchmark approximations."
+        raise ValueError(msg)
+    result = pd.concat(frames, ignore_index=True)
+    if not (result["status"] == "ok").all():
+        msg = "One or more requested approximation benchmarks failed."
+        raise RuntimeError(msg)
+    return result

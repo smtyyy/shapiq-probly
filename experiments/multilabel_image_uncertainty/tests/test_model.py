@@ -1,13 +1,15 @@
-"""Offline checks for verified labels and shared predictions."""
+"""Offline checks for verified labels, shared predictions, and complete scalar games."""
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 import torch
-from experiments.multilabel_image_uncertainty import model
+from experiments.multilabel_image_uncertainty import model, reporting
 from transformers import ViTConfig, ViTForImageClassification, ViTImageProcessor
 
 if TYPE_CHECKING:
@@ -92,7 +94,7 @@ def test_load_encoder_falls_back_only_for_auto_backend_failure(
         model.load_encoder(model.Config(feature_device="mps"))
 
 
-def test_trained_heads_reuse_features_and_preserve_mc_samples(
+def test_trained_heads_shared_coalition_samples_and_reports(
     tmp_path: Path, cpu_threads: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = model.Config(
@@ -100,6 +102,10 @@ def test_trained_heads_reuse_features_and_preserve_mc_samples(
         model_revision="offline-test",
         feature_device="cpu",
         feature_batch_size=3,
+        grid=(2, 2),
+        modes=("remove", "mask", "blur"),
+        budgets=(16,),
+        benchmark_seeds=(7,),
         hidden_size=6,
         max_epochs=2,
         batch_size=3,
@@ -174,6 +180,92 @@ def test_trained_heads_reuse_features_and_preserve_mc_samples(
         )
     torch.testing.assert_close(rng_state, torch.get_rng_state())
     assert [m.training for m in first.modules()] == flags
+
+    sparse = np.array([[True, True, True, True], [False, False, False, False]])
+    _, gray = model.coalition_features(
+        tmp_path,
+        loaded.encoder,
+        loaded.runtime,
+        config,
+        image_id=ids[-1],
+        image=images[-1],
+        mode="gray",
+        coalitions=sparse,
+    )
+    _, cached_gray = model.coalition_features(
+        tmp_path,
+        loaded.encoder,
+        loaded.runtime,
+        config,
+        image_id=ids[-1],
+        image=images[-1],
+        mode="gray",
+        coalitions=sparse,
+    )
+    assert cached_gray.loaded_from_cache
+    torch.testing.assert_close(gray.inputs(sparse[::-1]), cached_gray.features.flip(0).double())
+    explanations = model.explain_image(
+        tmp_path, loaded.encoder, loaded.runtime, config, heads, image_id=ids[-1], image=images[-1]
+    )
+    assert len(explanations) == 6 and all(len(item.games) == 8 for item in explanations)
+    assert all(len(item.table.coalitions) == 16 for item in explanations)
+    assert explanations[0].table is explanations[1].table
+    assert not np.array_equal(
+        explanations[0].member_probabilities[0], explanations[0].member_probabilities[1]
+    )
+    benchmark = model.approximation_benchmarks(explanations, config)
+    assert len(benchmark) == 96
+    assert (benchmark["status"] == "ok").all()
+    np.testing.assert_allclose(benchmark["mse"], 0, atol=1e-14)
+    names = ("Dog with a deliberately long display name for wrapping", "Guitar")
+    attribution_figure = reporting.plot_explanations(
+        explanations,
+        names,
+        method="ensemble",
+        target_id=0,
+        overlay_image=True,
+        show_region_ids=True,
+    )
+    attribution_axis = attribution_figure.axes[1]
+    numeric_map, background = attribution_axis.images
+    score_pixels, photo_pixels = numeric_map.get_array(), background.get_array()
+    assert score_pixels is not None and score_pixels.ndim == 2
+    assert photo_pixels is not None and photo_pixels.shape[-1] == 3
+    assert [label.get_text() for label in attribution_axis.texts] == ["0", "1", "2", "3"]
+    for figure in (
+        attribution_figure,
+        reporting.plot_interactions(explanations, names, method="mc_dropout", target_id=1),
+        reporting.plot_prediction_members(explanations, names),
+    ):
+        figure.canvas.draw()
+        plt.close(figure)
+    summary = reporting.export_results(
+        tmp_path,
+        explanations,
+        benchmark,
+        config,
+        loaded.runtime,
+        heads,
+        names,
+        training_manifest_sha256="training-set-fixture-identity",
+        true_targets={ids[-1]: [-1, -1]},
+    )
+    assert len(summary) == 12
+    assert (summary["probability_units"] == "probability").all()
+    assert (summary["epistemic_units"] == "nats").all()
+    output = tmp_path / "outputs"
+    games = list((output / "games").glob("*.npz"))
+    assert len(games) == len(explanations)
+    sample_counts = {"ensemble": len(config.head_seeds), "mc_dropout": config.mc_samples}
+    for path in games:
+        with np.load(path, allow_pickle=False) as archive:
+            sample_count = sample_counts[str(archive["method"])]
+            assert archive["member_probabilities"].shape == (sample_count, 16, 2)
+            assert archive["label_names"].tolist() == list(names)
+            assert archive["coalitions"].shape == (16, 4)
+    metadata = json.loads((output / "summary.json").read_text())
+    assert metadata["training_manifest_sha256"] == "training-set-fixture-identity"
+    assert metadata["head_fingerprint"] == heads.fingerprint
 
     def unexpected_encoder_call(*args: object, **kwargs: object) -> np.ndarray:
         pytest.fail(f"Warm cache performed an unexpected model call: {args}, {kwargs}")

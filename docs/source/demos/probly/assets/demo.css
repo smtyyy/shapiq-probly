@@ -289,6 +289,11 @@
   overflow-wrap: anywhere;
 }
 
+.probly-demo-grid button {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
 .probly-demo-input-feedback {
   font-weight: 600;
   font-variant-numeric: tabular-nums;

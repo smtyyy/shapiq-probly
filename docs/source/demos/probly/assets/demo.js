@@ -58,9 +58,10 @@
   }
 
   function keepInPlace(control, update) {
-    const before = control.getBoundingClientRect().top;
+    const before = control?.getBoundingClientRect();
     update();
-    const change = control.getBoundingClientRect().top - before;
+    if (!before || before.bottom <= 0 || before.top >= window.innerHeight) return;
+    const change = control.getBoundingClientRect().top - before.top;
     if (Math.abs(change) >= 1) window.scrollBy({ top: change, behavior: "instant" });
   }
 
@@ -1095,7 +1096,7 @@
           : inputs;
       }
 
-      function loadMeasurements() {
+      function loadMeasurements(control) {
         if (!live) return;
         const missing = new Map();
         for (const visible of currentMasks()) {
@@ -1117,9 +1118,10 @@
           for (const key of missing.keys()) failedMasks.set(key, message);
         }).finally(() => {
           for (const key of missing.keys()) pendingMasks.delete(key);
-          if (!workspace.isConnected) return;
-          renderReadouts();
-          if (missing.has(coalitionKey(state.visible, players.length))) announceInput();
+          const wasRequested = (visible) => missing.has(coalitionKey(visible, players.length));
+          if (!workspace.isConnected || !currentMasks().some(wasRequested)) return;
+          keepInPlace(control, renderReadouts);
+          if (wasRequested(state.visible)) announceInput();
         });
       }
 
@@ -1394,9 +1396,9 @@
         if (state.view === "pairs" && canChooseRegions) renderPairContrast();
       }
 
-      function updateVisible() {
+      function updateVisible(control) {
         renderInput();
-        loadMeasurements();
+        loadMeasurements(control);
         renderReadouts();
       }
 
@@ -1428,7 +1430,7 @@
         keepInPlace(control, () => {
           if (!sameRegions(state.visible, ids)) clearGuide();
           state.masks[state.active] = [...ids];
-          updateVisible();
+          updateVisible(control);
         });
         announceInput();
       }

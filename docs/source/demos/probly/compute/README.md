@@ -142,6 +142,9 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - Increase text spacing in a narrow window. Both endpoints and the zero label
   must stay legible within the color scale. Double the text size and check that
   each score fits on one line and still has the right column heading.
+- With the local model and enlarged text, toggle a two-digit region in the 6×6
+  grid. Let the request finish, then tap the same spot. Check that the input
+  returns to its starting state. Repeat on the image and in an A/B comparison.
 - Close **Prediction details**, switch from Dog to Lamp, then reopen the panel. The
   first visible frame must already show Lamp. In MC dropout mode, check the 32 dots
   against the list, especially when many predictions are near the same endpoint.

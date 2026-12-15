@@ -1172,9 +1172,10 @@
           evaluating.length ? `Evaluating ${evaluating.join(" and ")}…` : "",
         ].filter(Boolean).join(" ");
         if (keepFocus) {
-          if (evaluationStatus.hidden) resultHeading.focus();
-          else if (retryPredictions.hidden) predictionStatus.focus();
-          else retryPredictions.focus();
+          const statusControl = retryPredictions.hidden ? predictionStatus : retryPredictions;
+          const next = evaluationStatus.hidden ? resultHeading : statusControl;
+          next.scrollIntoView({ block: "nearest", behavior: "instant" });
+          next.focus({ preventScroll: true });
         }
       }
 
@@ -1236,9 +1237,9 @@
           scores.replaceChildren(strip);
         }
         renderPredictionDetails();
-        renderEvaluationStatus();
         renderFeedback();
         highlightMeasure();
+        renderEvaluationStatus();
       }
 
       function highlightMeasure() {

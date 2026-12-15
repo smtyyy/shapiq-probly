@@ -212,3 +212,5 @@ belong to the current input. A failed response should allow a retry.
 Hold back a response for more than 60 seconds with B active. The timeout should
 explain how to retry and leave A unchanged. Release the response and activate
 **Retry evaluation** with Enter. Only the successful retry should populate B.
+In a short window, check that the page header leaves the focused progress
+message and the updated result heading visible throughout the retry.

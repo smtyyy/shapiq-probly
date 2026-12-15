@@ -594,7 +594,7 @@
 }
 
 .probly-demo,
-.probly-demo :is(button, select, summary, input, a),
+.probly-demo :is(button, select, summary, input, a, [tabindex]),
 .probly-demo-toolbar,
 .probly-demo-results {
   scroll-margin-block-start: var(--probly-scroll-space);

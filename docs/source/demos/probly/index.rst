@@ -55,8 +55,8 @@ visible. The diamond marks their mean. Expand the list below the chart to inspec
 
 **Uncertainty.** Aleatoric uncertainty (AU) is the mean entropy of the individual binary
 predictions. Epistemic uncertainty (EU) is the gap between the entropy of the mean prediction
-and that mean entropy. Together they sum to total predictive uncertainty (TU), the entropy of
-the mean. It is highest at a mean of 50% for a yes-or-no question. When the heads move closer
+and that mean entropy. Before rounding, AU + EU equals total predictive uncertainty (TU), the
+entropy of the mean. It peaks at a mean of 50% for a yes-or-no question. When the heads move closer
 together near 50%, EU can fall as TU rises. These quantities describe the selected model
 sample and its visible input. AU can be high because an informative region was hidden.
 It does not establish that the label is inherently noisy. Low EU means the predictions
@@ -83,8 +83,10 @@ change the target or score, read the accompanying scale and signed values.
 **Pairs.** Use **Map options** to open the pair view and choose two regions.
 Their order-two k-SII value summarizes the pair's non-additive effect across the game. The
 local comparison holds the other visible regions of the active input fixed. It adds the scores
-with both regions and with neither region, then subtracts the two scores with one region alone. The local
-contrast can have a different sign from the k-SII value.
+with both regions and with neither region, then subtracts the two scores with one region alone.
+All four scores enter the calculation before rounding. For a small effect, using the displayed
+values can even change the sign. The local contrast can also differ in sign from the k-SII
+value because each context can give a different result.
 
 **Exact and estimated explanations.** The 3×3 and named-region explanations use every
 coalition. These exact games also show pair interactions from order-two k-SII. The 6×6

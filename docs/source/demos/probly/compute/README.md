@@ -158,9 +158,13 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - On a narrow screen, open the AU question and press **P** twice at the same
   screen position. The second press should still hit **P**. Both the selected
   measure and the signed map value should stay visible as the question closes.
-- On the demo page, open the guitar pair question. Compare the four local scores
-  with the signed local interaction. Changing another visible region must update
-  the context while the global k-SII map stays fixed.
+- On the demo page, open the guitar pair question. Use the four unrounded
+  probabilities in the named-region data to check the local comparison. With
+  the current fit, regions 5 and 6 alone give +51.99 percentage points. Using
+  the four displayed percentages instead gives +52.10. Check that the rounding
+  explanation stays with the calculation after leaving the guide. Changing
+  another visible region must update the context while the global k-SII map
+  stays fixed.
 - Block an image or layout request, then switch to that scene. Verify that no
   previous result remains, unblock the request and activate **Retry loading**
   from the keyboard. Repeat for the coverage report and for a cacheable response

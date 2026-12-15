@@ -14,7 +14,7 @@
     P: "P estimates whether the image contains this object. Map values use percentage points (pp).",
     AU: "High AU means individual predictions tend to be close to 50%.",
     EU: "Higher EU means the predictions disagree more.",
-    TU: "TU is highest when the mean prediction is 50%.",
+    TU: "TU is highest at a mean of 50%. TU = AU + EU before rounding.",
   };
   const methods = {
     ensemble: "Ensemble",
@@ -23,7 +23,7 @@
     covered: "Broader coverage",
   };
   const railNote = "Read probabilities from left to right. Dots stack to avoid overlap. The diamond marks the mean.";
-  const entropyNote = "The bar starts with AU (within predictions). The striped part adds EU (disagreement). The end mark shows TU.";
+  const entropyNote = "The bar shows AU (within predictions) plus striped EU (disagreement). The end marks TU = AU + EU before rounding.";
   const svgNamespace = "http://www.w3.org/2000/svg";
   const fetches = new Map();
   const failedAssets = new Set();
@@ -1406,7 +1406,7 @@
           element("p", "help", `Choose an input below to change regions ${state.focus} and ${state.partner}. ${fixed}`),
           actions,
           element("p", "", effect),
-          element("p", "help", "This difference uses the current context. k-SII summarizes the interaction across the game."),
+          element("p", "help", "This comparison uses unrounded scores in one context. k-SII summarizes the pair across contexts."),
         );
         if (focusedIndex >= 0) actions.children[focusedIndex]?.focus({ preventScroll: true });
       }

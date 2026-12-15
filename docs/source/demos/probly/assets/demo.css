@@ -502,6 +502,7 @@
 }
 
 .probly-demo-scale {
+  container-type: inline-size;
   width: 100%;
   max-width: 27rem;
 }
@@ -917,17 +918,24 @@
     font-size: 0.66rem;
   }
 
-  .probly-demo-scale .probly-demo-ticks {
-    gap: 0.3rem;
-    text-align: center;
-  }
-
   .probly-demo-score-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container (max-width: 19rem) {
+@container (max-width: 10.5rem) {
+  .probly-demo-scale .probly-demo-ticks {
+    flex-wrap: wrap;
+  }
+
+  .probly-demo-scale .probly-demo-ticks > :nth-child(2) {
+    order: 1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+
+@container (max-width: 22rem) {
   .probly-demo-score-table {
     table-layout: fixed;
     font-size: 0.76rem;
@@ -942,16 +950,60 @@
     width: 21%;
   }
 
-  .probly-demo-score-table td {
-    white-space: normal;
+  .probly-demo-score-table thead th:nth-child(4) {
+    width: 29%;
   }
 
+  .probly-demo-score-table td {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+}
+
+@container (14rem < width <= 22rem) {
   .probly-demo-score-table .probly-demo-score-label {
     display: none;
   }
 
   .probly-demo-score-table .probly-demo-score-code {
     display: inline;
+  }
+}
+
+/* At high text zoom, keep each number intact and repeat its column heading. */
+@container (max-width: 14rem) {
+  .probly-demo :is(.probly-demo-score-table, .probly-demo-coverage-table) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .probly-demo :is(.probly-demo-score-table, .probly-demo-coverage-table) tbody tr {
+    display: grid;
+  }
+
+  .probly-demo-score-table tbody th:first-child {
+    width: auto;
+  }
+
+  .probly-demo :is(.probly-demo-score-table, .probly-demo-coverage-table) td {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .probly-demo td[data-column]::before {
+    content: attr(data-column) / "";
+    white-space: normal;
+    text-align: start;
+  }
+
+  .probly-demo-coverage-table td[data-column]::before {
+    flex-basis: 100%;
   }
 }
 

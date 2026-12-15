@@ -27,6 +27,14 @@
   const svgNamespace = "http://www.w3.org/2000/svg";
   const fetches = new Map();
   const previewVersions = new WeakMap();
+  const regionPreviews = new WeakMap();
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" && event.key !== "Tab") return;
+    for (const panes of document.querySelectorAll(".probly-demo-panes")) {
+      regionPreviews.get(panes)?.(null);
+    }
+  });
 
   // The theme floats a link over the middle of the page when scrolling up.
   // Keep the whole control underneath it usable, including on touch screens.
@@ -258,10 +266,17 @@
     return rows;
   }
 
-  function regionName(game, id) {
-    const numbered = `Region ${id}`;
+  function regionLabel(game, id) {
     const name = game.names[id];
-    return name && name !== numbered ? `${numbered} · ${name}` : numbered;
+    return name && name !== `Region ${id}` ? `${id} · ${name}` : String(id);
+  }
+
+  function regionName(game, id) {
+    return `Region ${regionLabel(game, id)}`;
+  }
+
+  function regionChoices(game) {
+    return game.names.map((_, id) => [String(id), regionLabel(game, id)]);
   }
 
   function regionControls(game, label, toggle, highlight) {
@@ -274,8 +289,8 @@
       keys.classList.add("probly-demo-grid");
       keys.style.setProperty("--probly-columns", side);
     }
-    const buttons = game.names.map((name, id) => {
-      const key = button(grid ? id : `${id} · ${name}`);
+    const buttons = game.names.map((_, id) => {
+      const key = button(regionLabel(game, id));
       key.setAttribute("aria-label", regionName(game, id));
       key.addEventListener("click", () => toggle(id, key));
       // Changing the readout on focus would move the button between press and release.
@@ -350,7 +365,21 @@
     return positions;
   }
 
-  function map(scene, game, showImage, { choose, point, overlay = false } = {}) {
+  function regionPanes(input, explanation, pointAt) {
+    const panes = element("div", "panes");
+    panes.append(input, explanation);
+    regionPreviews.set(panes, pointAt);
+    panes.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "touch") return;
+      const id = event.target.dataset.player;
+      if (id !== undefined) pointAt(Number(id));
+      else if (event.target.closest("button, select")) pointAt(null);
+    });
+    panes.addEventListener("pointerleave", () => pointAt(null));
+    return panes;
+  }
+
+  function map(scene, game, showImage, { choose, overlay = false } = {}) {
     const [rows, cols] = game.grid;
     const frame = element("div", showImage ? "map probly-demo-input" : "map");
     frame.style.aspectRatio = `${cols} / ${rows}`;
@@ -386,13 +415,6 @@
         const id = event.target.dataset.player;
         if (id !== undefined) choose(Number(id));
       });
-    }
-    if (point) {
-      layer.addEventListener("pointerover", (event) => {
-        const id = event.target.dataset.player;
-        if (event.pointerType !== "touch" && id !== undefined) point(Number(id));
-      });
-      layer.addEventListener("pointerleave", () => point(null));
     }
     const markers = markerPositions(locations, rows, cols).map(([row, col], id) => {
       const marker = element("span", "marker", id);
@@ -530,6 +552,13 @@
     };
   }
 
+  function appendScoreCell(row, header, value) {
+    const cell = element("td", "", value);
+    cell.dataset.column = header.cells[row.cells.length].textContent;
+    row.append(cell);
+    return cell;
+  }
+
   function scoreTable(reference, current, active, difference) {
     const table = element("table", "score-table");
     table.setAttribute("aria-label", "Compare prediction scores");
@@ -573,9 +602,8 @@
         values.push([change, false]);
       }
       for (const [value, selected] of values) {
-        const cell = element("td", "", value);
+        const cell = appendScoreCell(result, header, value);
         cell.toggleAttribute("data-current", selected);
-        result.append(cell);
       }
       body.append(result);
     }
@@ -881,7 +909,6 @@
 
       const workspace = element("div", "workspace");
       workspace.toggleAttribute("data-live", live);
-      const panes = element("div", "panes");
       const inputs = element("section", "stack probly-demo-input-pane");
       const inputHeading = element("h3", "pane-heading", "Visible input");
       const presetsField = selectField("Visible-region preset");
@@ -897,7 +924,6 @@
 
       const sketch = map(scene, game, true, {
         choose: canChooseRegions ? toggleRegion : undefined,
-        point: pointAt,
       });
       const visibleNote = element("p", "caption");
       const modeNote = element("p", "caption");
@@ -999,8 +1025,8 @@
       viewField.field.hidden = !hasPairs;
       const picker = selectField("Inspect region");
       const partnerField = selectField("Pair partner");
-      const regionChoices = players.map((id) => [String(id), regionName(game, id)]);
-      populate(picker.select, regionChoices, String(focus));
+      const choicesByRegion = regionChoices(game);
+      populate(picker.select, choicesByRegion, String(focus));
       const overlayField = imageOverlay(true);
       const mapOptions = element("details", "map-options");
       const mapOptionsFields = element("div", "controls");
@@ -1011,15 +1037,13 @@
         element("p", "help", "Turn off Image overlay to compare solid contribution colors."),
       );
 
-      const scoreMap = map(scene, game, false, {
-        choose: chooseRegion, point: pointAt, overlay: true,
-      });
+      const scoreMap = map(scene, game, false, { choose: chooseRegion, overlay: true });
       explanation.append(heading, mapControls, scoreMap.frame, body);
       const contrast = element("div", "stack probly-demo-pair-contrast");
       const diagnostics = element("div");
       const workspaceDetails = element("div", "stack probly-demo-workspace-details");
       workspaceDetails.append(details, diagnostics, credit(scene));
-      panes.append(inputs, explanation);
+      const panes = regionPanes(inputs, explanation, pointAt);
       const options = element("div", "options");
       options.append(inputTools, mapOptions);
       workspace.append(results, panes, options, contrast, workspaceDetails);
@@ -1267,7 +1291,10 @@
         picker.field.firstChild.textContent = pairs ? "First region" : "Inspect region";
         picker.select.value = String(focus);
         partnerField.field.hidden = !pairs;
-        if (pairs) populate(partnerField.select, regionChoices.filter(([id]) => Number(id) !== focus), String(partner));
+        if (pairs) {
+          const partners = choicesByRegion.filter(([id]) => Number(id) !== focus);
+          populate(partnerField.select, partners, String(partner));
+        }
         contrast.hidden = !pairs || !canChooseRegions;
         if (pairs && canChooseRegions) {
           loadMeasurements();
@@ -1577,7 +1604,7 @@
     preset.select.options[0].hidden = true;
     const inputControls = element("div", "pane-controls");
     inputControls.append(preset.field);
-    const sketch = map(scene, game, true, { choose: toggleRegion, point: pointAt });
+    const sketch = map(scene, game, true, { choose: toggleRegion });
     const inputBody = element("div", "pane-body");
     const visibleNote = element("p", "caption");
     const announcement = liveRegion();
@@ -1599,18 +1626,16 @@
     const mapControls = element("div", "pane-controls");
     const preview = element("p", "map-preview");
     mapControls.append(explain.field, preview);
-    const heat = map(scene, game, false, { choose: chooseRegion, point: pointAt, overlay: true });
+    const heat = map(scene, game, false, { choose: chooseRegion, overlay: true });
     heat.frame.setAttribute("role", "img");
     const picker = selectField("Inspect coverage region");
-    const regionChoices = game.names.map((_, id) => [String(id), regionName(game, id)]);
-    populate(picker.select, regionChoices);
+    populate(picker.select, regionChoices(game));
     const mapOptions = element("details", "map-options");
     const overlayField = imageOverlay(false);
     overlayField.control.addEventListener("change", () => heat.overlay(overlayField.control.checked));
     mapOptions.append(element("summary", "", "Map options"), picker.field, overlayField);
     explanation.append(element("h3", "pane-heading", "Epistemic (EU) · Shapley values"), mapControls, heat.frame, body);
-    const panes = element("div", "panes");
-    panes.append(input, explanation);
+    const panes = regionPanes(input, explanation, pointAt);
 
     const observation = element("p", "help");
     const details = element("details", "details probly-demo-prediction-details");
@@ -1788,7 +1813,7 @@
         for (const condition of ["limited", "covered"]) {
           const trials = study.trials.filter((trial) => trial.condition === condition);
           const mean = trials.reduce((sum, trial) => sum + trial.scores[role][key], 0) / trials.length;
-          row.append(element("td", "", mean.toFixed(4)));
+          appendScoreCell(row, heading, mean.toFixed(4));
         }
         body.append(row);
       }

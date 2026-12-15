@@ -136,8 +136,12 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - From the full image, open **Input options** and toggle region 0 twice. The first
   activation must hide exactly that region. The second restores the original values.
   Repeat on the image and in the training comparison. Moving focus alone keeps the input.
-- Hover over several regions, then move directly to a numbered button. The buttons
-  must stay in place as the preview changes or disappears. Check the pair view too.
+- Hover over a bottom region and move to its preview. It should stay visible.
+  Press Escape to dismiss it without changing the selection. Move from a region
+  to a numbered button and check that the buttons stay in place. Try pairs too.
+- Increase text spacing in a narrow window. Both endpoints and the zero label
+  must stay legible within the color scale. Double the text size and check that
+  each score fits on one line and still has the right column heading.
 - Close **Prediction details**, switch from Dog to Lamp, then reopen the panel. The
   first visible frame must already show Lamp. In MC dropout mode, check the 32 dots
   against the list, especially when many predictions are near the same endpoint.

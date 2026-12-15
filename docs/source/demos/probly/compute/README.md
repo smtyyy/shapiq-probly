@@ -209,3 +209,6 @@ To test slow responses, throttle the connection and toggle a region in the 6×6
 grid twice while comparing pairs. The same key should stay under the pointer.
 Switch inputs before a response arrives, then verify that the displayed values
 belong to the current input. A failed response should allow a retry.
+Hold back a response for more than 60 seconds with B active. The timeout should
+explain how to retry and leave A unchanged. Release the response and activate
+**Retry evaluation** with Enter. Only the successful retry should populate B.

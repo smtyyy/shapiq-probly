@@ -230,24 +230,40 @@
     };
   }
 
+  async function fetchPredictions(payload) {
+    const timeout = AbortSignal.timeout(60000);
+    try {
+      const response = await fetch("/__probly__/predictions", {
+        method: "POST",
+        signal: timeout,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (response.status === 409) {
+        throw new Error("Reload the documentation. Model and page versions differ.");
+      }
+      if (!response.ok) throw new Error("Start the local model server or retry.");
+      return await response.json();
+    } catch (error) {
+      // Some browsers report AbortError even when the timeout fired.
+      if (timeout.aborted) {
+        throw new Error("The model did not respond in time. Retry the evaluation.", { cause: error });
+      }
+      if (error.name === "AbortError") {
+        throw new Error("The request was interrupted. Retry the evaluation.", { cause: error });
+      }
+      throw error;
+    }
+  }
+
   async function requestLivePredictions(scene, layout, game, masks) {
     const version = layout.digest;
     const count = game.names.length;
     const masksByKey = new Map(masks.map((visible) => [coalitionKey(visible, count), visible]));
-    const response = await fetch("/__probly__/predictions", {
-      method: "POST",
-      signal: AbortSignal.timeout(60000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        scene: scene.id, layout: layout.id, version,
-        masks: masks.map((visible) => Array.from({ length: count }, (_, id) => visible.includes(id))),
-      }),
+    const data = await fetchPredictions({
+      scene: scene.id, layout: layout.id, version,
+      masks: masks.map((visible) => Array.from({ length: count }, (_, id) => visible.includes(id))),
     });
-    if (response.status === 409) {
-      throw new Error("Reload the documentation. Model and page versions differ.");
-    }
-    if (!response.ok) throw new Error("Start the local model server or retry.");
-    const data = await response.json();
     if (data?.scene !== scene.id || data.layout !== layout.id || data.version !== version
       || !Array.isArray(data.rows) || data.rows.length !== masksByKey.size) {
       throw new Error("The model response does not match the requested game.");
@@ -1118,7 +1134,6 @@
           let message = error.message;
           if (error instanceof TypeError) message = "Start the local model server or retry.";
           if (error.name === "SyntaxError") message = "The model returned an unreadable response. Retry the evaluation.";
-          if (error.name === "TimeoutError") message = "The model did not respond in time. Retry the evaluation.";
           for (const key of missing.keys()) failedMasks.set(key, message);
         }).finally(() => {
           for (const key of missing.keys()) pendingMasks.delete(key);

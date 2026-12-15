@@ -82,6 +82,8 @@
   function selectField(label) {
     const field = element("label", "field", label);
     const select = element("select");
+    // History navigation can restore an old selection after a fresh game has rendered.
+    select.autocomplete = "off";
     field.append(select);
     return { field, select };
   }

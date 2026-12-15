@@ -432,13 +432,14 @@
     const outlines = regionOutlines(frame, game, rows, cols);
     if (choose) {
       frame.dataset.interactive = "";
-      layer.addEventListener("click", (event) => {
+      frame.addEventListener("click", (event) => {
         const id = event.target.dataset.player;
         if (id !== undefined) choose(Number(id));
       });
     }
     const markers = markerPositions(locations, rows, cols).map(([row, col], id) => {
       const marker = element("span", "marker", id);
+      marker.dataset.player = id;
       marker.setAttribute("aria-hidden", "true");
       marker.style.left = `${100 * (col + 0.5) / cols}%`;
       marker.style.top = `${100 * (row + 0.5) / rows}%`;

@@ -71,6 +71,7 @@
 
 .probly-demo-map {
   position: relative;
+  container-type: inline-size;
   isolation: isolate;
   width: 100%;
   max-width: 27rem;
@@ -157,7 +158,7 @@
   background: rgba(47, 49, 57, 0.93);
 }
 
-.probly-demo-map[data-interactive] .probly-demo-tile {
+.probly-demo-map[data-interactive] [data-player] {
   cursor: pointer;
 }
 
@@ -176,7 +177,7 @@
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  pointer-events: none;
+  user-select: none;
 }
 
 .probly-demo-marker[data-emphasis] {
@@ -917,14 +918,17 @@
     gap: 0.4rem;
   }
 
+  .probly-demo-score-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 12rem) {
   .probly-demo-map .probly-demo-marker {
     min-width: 1.05rem;
     height: 1.05rem;
+    padding-inline: 0.05rem;
     font-size: 0.66rem;
-  }
-
-  .probly-demo-score-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

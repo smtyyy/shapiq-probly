@@ -136,6 +136,10 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
 - From the full image, open **Input options** and toggle region 0 twice. The first
   activation must hide exactly that region. The second restores the original values.
   Repeat on the image and in the training comparison. Moving focus alone keeps the input.
+- At 320 CSS pixels wide, select the named regions on Garage Solo. Tap just inside
+  the right edge of the **0** badge. It should toggle the lamp, even where the
+  badge covers a corner of the hat. On the map the same tap should inspect the
+  lamp and leave the input unchanged. Repeat with double text size.
 - Hover over a bottom region and move to its preview. It should stay visible.
   Press Escape to dismiss it without changing the selection. Move from a region
   to a numbered button and check that the buttons stay in place. Try pairs too.

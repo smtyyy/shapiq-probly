@@ -141,6 +141,9 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
   page or load a fresh game. In either case, check that the image and region
   selectors match the picture, numbered regions and scores. Repeat with
   **Named image regions** on Garage Solo and check Forward and Reload too.
+- At 390 CSS pixels wide, open and close **Image and layout** by tapping the same
+  spot twice. The object buttons, model selector and reset button should stay
+  in place. Check the Hat shortcut on the home page and repeat on a wide screen.
 - At 320 CSS pixels wide, select the named regions on Garage Solo. Tap just inside
   the right edge of the **0** badge. It should toggle the lamp, even where the
   badge covers a corner of the hat. On the map the same tap should inspect the

@@ -608,8 +608,8 @@
 }
 
 .probly-demo-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.4rem 0.65rem;
   min-width: 0;
@@ -672,7 +672,17 @@
   gap: 0.35rem 0.5rem;
 }
 
-.probly-demo-toolbar .probly-demo-settings[open] {
+.probly-demo-toolbar .probly-demo-target-buttons {
+  flex: 1 1 14rem;
+}
+
+.probly-demo-toolbar .probly-demo-start {
+  flex: 1 1 7rem;
+  max-width: 15rem;
+  font-size: 0.88rem;
+}
+
+.probly-demo-toolbar .probly-demo-settings {
   flex: 1 1 100%;
 }
 
@@ -894,8 +904,8 @@
 }
 
 @container (max-width: 42rem) {
-  .probly-demo-toolbar {
-    grid-template-columns: minmax(0, 1fr);
+  .probly-demo-toolbar .probly-demo-target-buttons {
+    flex-basis: 100%;
   }
 }
 

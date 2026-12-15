@@ -798,10 +798,8 @@
     const targets = element("div", "target-buttons");
     targets.setAttribute("role", "group");
     targets.setAttribute("aria-label", "Choose an object to explain");
-    const context = element("div", "controls");
-    context.append(methodField.field, reset, settings);
     const targetHelp = element("p", "presence-help");
-    toolbar.append(targets, context);
+    toolbar.append(targets, methodField.field, reset);
     if (detailed) {
       const guides = element("details", "guide-menu");
       const list = element("div", "guide-list");
@@ -820,13 +818,14 @@
       guides.append(element("summary", "", "Try a question"), list);
       section.append(guides);
     } else {
-      const start = button(`Try the ${home.label} comparison`);
+      const start = button(`Try the ${home.label} comparison`, "start");
       start.addEventListener("click", () => {
         sceneField.select.value = home.scene;
         chooseScene(openingGuide(home));
       });
-      context.append(start);
+      toolbar.append(start);
     }
+    toolbar.append(settings);
     section.append(targetHelp, toolbar, status, content, announcement);
     root.append(section);
 

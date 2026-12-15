@@ -11,6 +11,7 @@ from collections import OrderedDict
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from socket import SOMAXCONN
 from threading import Lock
@@ -27,7 +28,7 @@ from capture import (
     rectangular_groups,
     snapshot_identity,
 )
-from pack import MEASURES, RESULTS, members_quantification
+from pack import ASSET_VERSION, MEASURES, RESULTS, members_quantification
 from PIL import Image
 
 from shapiq_games.vision import ViTRegionEncoder
@@ -77,23 +78,36 @@ def load_built_layout(assets: Path, model: dict, groups: np.ndarray) -> tuple[st
         msg = "Expected the probly data.js from a built documentation directory."
         raise ValueError(msg)
     data = json.loads(script[len(prefix) : -1])
-    if data["encoder"] != model:
+    if not isinstance(data, dict) or data.get("version") != ASSET_VERSION:
+        msg = "Unsupported probly demo data. Run pack.py and rebuild the docs."
+        raise ValueError(msg)
+    if data.get("encoder") != model:
         msg = "The built documentation uses a different model configuration. Rebuild the docs."
         raise ValueError(msg)
-    scene = next(scene for scene in data["scenes"] if scene["id"] == SCENE)
-    layout = next(layout for layout in scene["layouts"] if layout["id"] == LAYOUT)
-    contents = (assets / layout["file"]).read_bytes()
+    try:
+        scene = next(scene for scene in data["scenes"] if scene["id"] == SCENE)
+        layout = next(layout for layout in scene["layouts"] if layout["id"] == LAYOUT)
+        contents = (assets / layout["file"]).read_bytes()
+        photo = (assets / scene["image"]).read_bytes()
+    except (KeyError, StopIteration, TypeError) as error:
+        msg = "Expected the Garage Solo image and 6 by 6 layout in data.js. Rebuild the docs."
+        raise ValueError(msg) from error
+    if hashlib.sha256(photo).hexdigest() != scene.get("imageDigest"):
+        msg = "The built image does not match the recorded game. Rebuild the docs."
+        raise ValueError(msg)
     version = hashlib.sha256(contents).hexdigest()
     game = json.loads(contents)
     if (
-        version != layout["digest"]
-        or game["grid"] != [NATIVE_SIDE, NATIVE_SIDE]
-        or game["tokens"] != groups.ravel().tolist()
+        version != layout.get("digest")
+        or not isinstance(game, dict)
+        or game.get("grid") != [NATIVE_SIDE, NATIVE_SIDE]
+        or game.get("tokens") != groups.ravel().tolist()
+        or not isinstance(game.get("names"), list)
         or len(game["names"]) != PLAYERS
     ):
         msg = "The built 6 by 6 layout does not match the recorded game. Rebuild the docs."
         raise ValueError(msg)
-    with Image.open(assets / scene["image"]) as source:
+    with Image.open(BytesIO(photo)) as source:
         image = np.array(source.convert("RGB"))
     return version, image
 

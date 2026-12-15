@@ -1868,7 +1868,8 @@
 
   function pageData() {
     const data = window.SHAPIQ_PROBLY;
-    if (data?.version !== 1 || !data.home || !data.coverage || !Array.isArray(data.scenes)) return null;
+    if (data?.version !== 2 || !data.home || !data.coverage || !Array.isArray(data.scenes)) return null;
+    if (!data.scenes.length || data.scenes.some((scene) => !scene?.imageDigest)) return null;
     return data;
   }
 

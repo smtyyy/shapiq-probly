@@ -189,8 +189,10 @@ With **Input options** open, toggle a region outside the presets and inspect the
 live status. Once the model responds, the current score should be announced. Switch
 to the other input while waiting and check that the late response leaves it selected.
 
-The server checks the built layout, model revision, prediction archive and fitted
-head fingerprint. It needs the local files `results/garage-fine.npz` and
+The browser and preview expect version 2 of `data.js`, which includes an image
+checksum for each scene. The server checks the built image and layout, model
+revision, prediction archive and fitted head fingerprint. It needs the local
+files `results/garage-fine.npz` and
 `results/heads-four-label.pt`, plus the pinned ViT weights. Use `--html-dir`,
 `--snapshot` and `--heads` for alternative locations. If a local file is missing,
 restore it from the original run or regenerate a consistent set, publish the

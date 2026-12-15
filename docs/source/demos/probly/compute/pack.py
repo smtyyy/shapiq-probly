@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 ROOT = HERE.parents[4]
 GARAGE = ROOT / "examples" / "applications" / "data" / "garage_solo_predictions.npz"
 RESULTS = HERE / "results"
+ASSET_VERSION = 2
 MEASURES = ("P", "TU", "AU", "EU")
 BEFORE = [1, 7]
 AFTER = [1, 2, 7]
@@ -646,7 +647,7 @@ def pack_assets(config: dict, args: argparse.Namespace, destination: Path) -> No
     }
     write_json(destination / "predictions.json", {"sha256": digests})
     data = {
-        "version": 1,
+        "version": ASSET_VERSION,
         "home": {
             "scene": "garage",
             "layout": "grid",

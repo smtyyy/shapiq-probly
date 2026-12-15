@@ -2,6 +2,7 @@
 
 ## Development
 
+- enables optional local inference for new fine-grid selections in the probly explorer.
 - adds comparisons of model disagreement, within-model uncertainty and training coverage to the interactive documentation.
 - adds an interactive probly explorer for four prediction targets, image regions and pairwise interactions.
 - adds an offline image example explaining per-label probability and uncertainty from an ensemble and MC dropout.

@@ -3,8 +3,11 @@ Explaining Predictive Uncertainty
 
 .. rst-class:: shapiq-examples-lead
 
-Choose a prediction and change which regions the model sees in *Garage Solo*. Use
-**Try a question** for a guided comparison or open **Image and layout** to explore other scenes.
+Choose an object in *Garage Solo*. Select regions in **Visible input** to change what the
+model sees. Choose a score above the map, then select a region on the map to inspect its
+contribution to that score.
+For a guided comparison, open **Try a question**. Look for an example where the average
+prediction barely changes even though the models disagree much more.
 
 .. _probly-image-explorer:
 
@@ -16,10 +19,12 @@ Choose a prediction and change which regions the model sees in *Garage Solo*. Us
 Compare two inputs
 ------------------
 
-Choose **Compare inputs** beside the image to use the current selection as A. B starts with the
+Choose **Compare inputs** above the image to use the current selection as A. B starts with the
 same visible regions and is selected for editing. Switch between **A** and **B** to edit each
-input separately. The prediction table keeps A on the left and shows the change from A to B
-(B minus A), whichever input you are editing. Both inputs use the selected target and model.
+input separately. The table shows B minus A whichever input you are editing. Both inputs use
+the selected target and model. The probability change is in percentage points (pp).
+Differences are computed before rounding, so subtracting the displayed values can give
+a slightly different result.
 
 A guided question starts with two prepared inputs. Switching between A and B lets you answer the
 question with those inputs. Editing a mask or changing the target, model or explanation switches
@@ -27,9 +32,11 @@ to the regular A/B controls. **Leave guide** does the same without an edit. Both
 table stay in place. Choose the question again to reload its original inputs.
 
 Select regions on the image or use the numbered buttons under **Input options**.
-For Garage Solo in the 6×6 layout, choose one of four measured inputs. The global maps
-show estimated contributions. Local pair contrasts require additional measurements and
-are available only in the exhaustive games.
+In a grid, use the arrow keys to move between buttons and Space to toggle a region.
+**Reset** restores the initial Dog prediction on the full Garage Solo image.
+**Image and layout** opens the other scenes and region layouts.
+For Garage Solo in the 6×6 layout, the local preview evaluates selections that are outside the
+saved model predictions. Without that preview, the recorded presets remain available.
 The 3×3 and named-region layouts already have saved predictions for every selection.
 **Exit comparison** keeps the visible regions of the input you are editing. Changing the image or
 region layout starts a new input because the region definitions change.
@@ -37,24 +44,33 @@ region layout starts a new input because the region definitions change.
 What you see
 ------------
 
-**Prediction targets.** Dog, Guitar, Hat, and Lamp are separate presence questions. More than
-one can be true in a scene. Changing the prediction target keeps the visible regions fixed.
+**Prediction targets.** Dog, Guitar, Hat, and Lamp are separate presence questions about the
+image. More than one can be true. The model uses the visible regions as evidence and can
+still assign a positive probability to a hidden object. Changing the prediction target
+keeps the visible regions fixed.
 Open **Prediction details** to see how individual predictions contribute to their mean.
-Each dot shows the probability from one ensemble head or one MC dropout draw. The diamond marks
-their mean.
+Each dot shows the probability from one ensemble head or one MC dropout draw. Only the
+horizontal position encodes probability. Dots stack vertically to keep close predictions
+visible. The diamond marks their mean. Expand the list below the chart to inspect each value.
 
 **Uncertainty.** Aleatoric uncertainty (AU) is the mean entropy of the individual binary
 predictions. Epistemic uncertainty (EU) is the gap between the entropy of the mean prediction
-and that mean entropy. Together they sum to total predictive uncertainty (TU), the entropy of
-the mean. It is highest at a mean of 50% for a yes-or-no question. When the heads move closer
+and that mean entropy. Before rounding, AU + EU equals total predictive uncertainty (TU), the
+entropy of the mean. It peaks at a mean of 50% for a yes-or-no question. When the heads move closer
 together near 50%, EU can fall as TU rises. These quantities describe the selected model
-sample and its visible input.
+sample and its visible input. AU can be high because an informative region was hidden.
+It does not establish that the label is inherently noisy. Low EU means the predictions
+agree, even when they are all wrong. All heads share one frozen image encoder.
 
 **Visible regions.** Every region groups native vision-transformer patches. The model receives
 its class token and the patch tokens for the selected regions. Gray shows where tokens were
 removed. Named regions follow parts of the scene and can cover several objects.
+Selecting a region on the **map** keeps the input fixed. Hover over a region to preview
+its contribution. Press Escape to dismiss the preview without changing your selection.
+Under **Map options**, use **Inspect region** to select a region from a list.
+Turn off **Image overlay** to compare the colors against the scale.
 
-**Contributions.** Choose probability, AU, EU, or TU directly above the Shapley map. Changing
+**Contributions.** Choose probability (P), AU, EU, or TU directly above the Shapley map. Changing
 the visible regions updates the prediction table. The map stays fixed because it explains the
 chosen score across all coalitions. Each contribution averages the effect of adding its region.
 The contributions sum to the full-image score minus the empty-coalition score. The empty
@@ -66,17 +82,20 @@ change the target or score, read the accompanying scale and signed values.
 
 **Pairs.** Use **Map options** to open the pair view and choose two regions.
 Their order-two k-SII value summarizes the pair's non-additive effect across the game. The
-local comparison holds the other visible regions of the active input fixed. It adds the scores with both regions
-and with neither region, then subtracts the two scores with one region alone. The local
-contrast can have a different sign from the k-SII value.
+local comparison holds the other visible regions of the active input fixed. It adds the scores
+with both regions and with neither region, then subtracts the two scores with one region alone.
+All four scores enter the calculation before rounding. For a small effect, using the displayed
+values can even change the sign. The local contrast can also differ in sign from the k-SII
+value because each context can give a different result.
 
 **Exact and estimated explanations.** The 3×3 and named-region explanations use every
 coalition. These exact games also show pair interactions from order-two k-SII. The 6×6
 view uses KernelSHAP to estimate Shapley values and KernelSHAP-IQ to estimate pairwise
 k-SII. These global maps stay fixed when the input changes. The model predicts for the
-selected mask and the checks beneath the explanation show how estimates vary with budget
-and seed. The grouping determines the players in each game, so
-changing the grouping also changes the attribution.
+selected mask. The checks beneath the explanation compare estimates across budgets and
+seeds. The 6×6 reference is itself an estimate. Agreement with it measures stability and
+leaves the exact error unknown. Changing the grouping changes the players in the game
+and can change the attribution.
 
 .. _probly-training-coverage:
 
@@ -94,9 +113,12 @@ those images for verified guitar negatives featuring violins and cellos.
    :fallback: demos/probly/violin.png
    :alt: A musician holds a violin and bow.
 
-The predictions and their uncertainty can both change when the training data changes. The
-held-out results describe the two test groups across paired training runs. The ordinary
-test images form a separate group from the held-out violins and cellos.
+The image above shows one pair of ensembles trained with the same seed. Compare it with
+**Results on held-out images**. Those averages cover three paired training runs on two
+fixed groups of full images. The 25 images of violins or cellos all lack a guitar.
+The other 96 images include 48 with a guitar and 48 without one. A change in one image
+can go in a different direction from the group average. Masking the violin changes
+the predictions above and leaves the held-out evaluation fixed.
 
 Choose regions on the image or under **Input options** to change the input for both
 ensembles together. Use **Explain coverage** directly above the map to explain either
@@ -146,10 +168,15 @@ responds to visible regions. The :download:`training report <assets/training.jso
 split counts, metrics for both sampling methods, and fit settings. The test sample was selected
 by label quotas, so its label frequencies reflect the sampling protocol.
 
-The heads pass their binary class distributions to ``probly``, which builds the sample and
-computes the uncertainty scores. A :class:`~shapiq_games.ProblyGame` selects one scalar per
-Boolean coalition. ``shapiq`` uses the game to compute Shapley values and interactions. The
-browser reads the recorded scores and explanations.
+For each visible input, a ``probly`` representer collects one binary distribution per
+label and ensemble member or dropout draw. The same dropout seed is used for every input.
+When preparing the browser files, we reconstruct these samples from stored member
+probabilities. The ``probly`` functions ``categorical_from_mean`` and ``decompose`` give
+the mean prediction and uncertainty scores. A :class:`~shapiq_games.ProblyGame` selects
+one raw score per Boolean coalition. ``shapiq`` uses the game to compute Shapley values
+and interactions. The browser reads the recorded results. For a new 6×6 selection, the
+local preview evaluates the same model and quantifies the predictions with ``probly``.
+The global explanations stay fixed.
 
 The :ref:`Garage Solo example <probly-guitar-dog-example>` shows the Python workflow with saved
 model predictions. The :ref:`probly API guide <games-probly>` explains how to pass a different

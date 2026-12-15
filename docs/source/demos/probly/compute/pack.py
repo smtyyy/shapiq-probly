@@ -46,10 +46,11 @@ if TYPE_CHECKING:
 ROOT = HERE.parents[4]
 GARAGE = ROOT / "examples" / "applications" / "data" / "garage_solo_predictions.npz"
 RESULTS = HERE / "results"
+ASSET_VERSION = 2
 MEASURES = ("P", "TU", "AU", "EU")
 BEFORE = [1, 7]
 AFTER = [1, 2, 7]
-SCORE_DECIMALS = 10
+# Member labels show five decimals in percent. All arithmetic uses the original samples.
 MEMBER_DECIMALS = 7
 
 
@@ -100,15 +101,10 @@ def sampled_game(
     return ProblyGame(coalitions.shape[1], predictor, normalize=False, cache_size=len(coalitions))
 
 
-def rounded(values: np.ndarray, decimals: int = SCORE_DECIMALS) -> list:
-    """Keep more digits than the browser reads while keeping the static files compact."""
-    return values.round(decimals).tolist()
-
-
 def pair_terms(values: InteractionValues) -> list[list[int | float]]:
     """Store each unordered pair once."""
     return [
-        [indices[0], indices[1], round(float(value), SCORE_DECIMALS)]
+        [indices[0], indices[1], float(value)]
         for indices, value in values.dict_values.items()
         if len(indices) == 2
     ]
@@ -218,7 +214,7 @@ def layout_data(
         for index, label in enumerate(labels):
             scores = {}
             label_data: dict = {
-                "members": rounded(members[:, displayed, index].T, MEMBER_DECIMALS),
+                "members": members[:, displayed, index].T.round(MEMBER_DECIMALS).tolist(),
                 "scores": {},
                 "baseline": {},
                 "sv": {},
@@ -228,7 +224,8 @@ def layout_data(
                 view = game.for_output(f"{label}.{measure}")
                 values = view(coalitions)
                 scores[measure] = values
-                label_data["scores"][measure] = rounded(values[displayed])
+                # The browser subtracts scores for arbitrary A/B masks and local pair contrasts.
+                label_data["scores"][measure] = values[displayed].tolist()
                 label_data["baseline"][measure] = float(values[0])
                 if exact:
                     benchmark = Benchmark(view)
@@ -259,7 +256,7 @@ def layout_data(
                 sv = result.get_n_order_values(1)
                 np.testing.assert_allclose(result.baseline_value, values[0], atol=1e-8)
                 np.testing.assert_allclose(sv.sum(), values[-1] - values[0], atol=1e-7)
-                label_data["sv"][measure] = rounded(sv)
+                label_data["sv"][measure] = sv.tolist()
                 if check_approximation and measure == "EU":
                     _, diagnostics_for_view = stability(view, sv)
                     diagnostics.extend(
@@ -283,6 +280,19 @@ def write_json(path: Path, payload: dict) -> None:
         json.dumps(payload, allow_nan=False, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
+
+
+def check_hat_comparison(game: dict) -> None:
+    """Keep the published percentages and disagreement claim in the demo card accurate."""
+    scores = game["methods"]["ensemble"]["Hat"]["scores"]
+    masks = np.array([np.isin(np.arange(len(game["names"])), ids) for ids in (BEFORE, AFTER)])
+    before, after = coalition_keys(masks)
+    percentages = tuple(f"{scores['P'][row]:.1%}" for row in (before, after))
+    if percentages != ("36.0%", "35.8%") or round(scores["EU"][before], 4) >= round(
+        scores["EU"][after], 4
+    ):
+        msg = "The Hat comparison changed. Review the demo card, its image and the guided question."
+        raise ValueError(msg)
 
 
 def home_game(gallery: Path, model: dict) -> dict:
@@ -441,7 +451,7 @@ def pack_coverage(
     limited = game["methods"]["limited"]["Guitar"]
     covered = game["methods"]["covered"]["Guitar"]
     delta = {
-        "sv": rounded(np.asarray(limited["sv"]["EU"]) - np.asarray(covered["sv"]["EU"])),
+        "sv": (np.asarray(limited["sv"]["EU"]) - np.asarray(covered["sv"]["EU"])).tolist(),
         "baseline": limited["baseline"]["EU"] - covered["baseline"]["EU"],
         "full": limited["scores"]["EU"][-1] - covered["scores"]["EU"][-1],
     }
@@ -596,6 +606,7 @@ def pack_assets(config: dict, args: argparse.Namespace, destination: Path) -> No
     training = training_profile(model, args.training_report, args.training_inputs)
     labels = tuple(model["labels"])
     game = home_game(args.gallery, model)
+    check_hat_comparison(game)
     write_json(destination / "garage-grid.json", game)
     scenes = [
         pack_scene(identifier, specification, destination, args.results, model)
@@ -615,6 +626,10 @@ def pack_assets(config: dict, args: argparse.Namespace, destination: Path) -> No
     coverage_report = args.results / "study.json"
     scene, coverage = pack_coverage(coverage_snapshot, coverage_report, destination, labels)
     scenes.append(scene)
+    for scene in scenes:
+        scene["imageDigest"] = hashlib.sha256(
+            (destination / scene["image"]).read_bytes()
+        ).hexdigest()
     coverage["digest"] = hashlib.sha256(
         (destination / "coverage-study.json").read_bytes()
     ).hexdigest()
@@ -632,7 +647,7 @@ def pack_assets(config: dict, args: argparse.Namespace, destination: Path) -> No
     }
     write_json(destination / "predictions.json", {"sha256": digests})
     data = {
-        "version": 1,
+        "version": ASSET_VERSION,
         "home": {
             "scene": "garage",
             "layout": "grid",

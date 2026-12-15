@@ -50,10 +50,10 @@ takes too long or needs too large a model to run with the docs, and it shows wha
       :link: probly/index
       :link-type: doc
       :img-top: /_static/images/hero_probly_demo.png
-      :img-alt: Numbered regions of Garage Solo colored by their contributions to model disagreement, next to the ensemble's predictions for Hat.
+      :img-alt: Hat predictions for regions 1 and 7 average 36.0%. Adding region 2 gives a similar mean of 35.8% with more disagreement between the three model heads.
 
-      Choose a prediction, compare visible regions, and explain what makes the
-      individual models uncertain or makes them disagree.
+      Two views of the same image give almost the same mean prediction for a hat. Why do the
+      models disagree more in one view? See which regions tend to raise or lower disagreement.
 
 .. toctree::
    :hidden:

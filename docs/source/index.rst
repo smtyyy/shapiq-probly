@@ -186,16 +186,18 @@ Explaining Vision-Language Models
 Explaining Predictive Uncertainty
 ---------------------------------
 
-Choose a prediction and click numbered regions to change what the model sees. Compare how
-uncertain its individual predictions are and how much they disagree.
+Choose an object. Click numbered regions in **Visible input** to change what the model sees.
+Select a score above the map to explain it. Try the **Hat** comparison to see how individual
+predictions can move apart while their average barely changes.
 
 .. shapiq-demo:: probly
    :step: home
    :fallback: demos/probly/garage.png
    :alt: A dog wearing a sombrero holds an electric guitar under a lamp in a garage.
 
-``probly`` separates the two sources of uncertainty. ``shapiq`` explains which regions contribute
-to either quantity. :doc:`Try the guided questions and read the full demo <demos/probly/index>`.
+``probly`` separates uncertainty within individual predictions from disagreement between them.
+``shapiq`` explains which regions contribute to each.
+:doc:`Try the guided questions and read the full demo <demos/probly/index>`.
 
 .. dropdown:: Compare models with different training coverage
 

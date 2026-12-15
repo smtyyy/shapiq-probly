@@ -26,6 +26,7 @@
   const entropyNote = "The bar starts with AU (within predictions). The striped part adds EU (disagreement). The end mark shows TU.";
   const svgNamespace = "http://www.w3.org/2000/svg";
   const fetches = new Map();
+  const failedAssets = new Set();
   const previewVersions = new WeakMap();
   const regionPreviews = new WeakMap();
 
@@ -150,8 +151,10 @@
     if (!fetches.has(path)) {
       const bytes = digest.match(/../g).map((hex) => parseInt(hex, 16));
       const integrity = `sha256-${btoa(String.fromCharCode(...bytes))}`;
-      fetches.set(path, fetch(path, { integrity }).then(async (response) => {
+      const cache = failedAssets.has(path) ? "reload" : "default";
+      fetches.set(path, fetch(path, { integrity, cache }).then(async (response) => {
         if (!response.ok) throw new Error(`Could not load ${file}`);
+        failedAssets.delete(path);
         // Share the verified image between both panels for the lifetime of the page.
         if (file.endsWith(".png")) return URL.createObjectURL(await response.blob());
         const game = await response.json();
@@ -160,6 +163,7 @@
         return game;
       }).catch((error) => {
         fetches.delete(path);
+        failedAssets.add(path);
         throw error;
       }));
     }
@@ -1572,7 +1576,6 @@
 
   async function renderCoverage(root, data) {
     const study = data.coverage;
-    if (!study) throw new Error("Missing training coverage data.");
     const source = sceneById(data, study.scene);
     const layout = source.layouts.find(({ id }) => id === study.layout);
     const [{ game, scene }, evaluation] = await Promise.all([
@@ -1846,20 +1849,64 @@
     return panel;
   }
 
+  function showLoadFailure(root, retry) {
+    const message = element("p", "help", "The interactive explanation could not be loaded.");
+    message.setAttribute("role", "status");
+    root.replaceChildren(message, retryLoading(root, retry));
+  }
+
   async function start(root, data) {
     try {
-      if (data?.version !== 1) throw new Error("Missing or unsupported probly demo data.");
       root.replaceChildren();
       if (root.dataset.step === "coverage") await renderCoverage(root, data);
       else await renderExplorer(root, data, root.dataset.step === "detail");
     } catch (error) {
       console.error("Could not start the probly demo:", error);
-      const message = element("p", "help", "The interactive explanation could not be loaded.");
-      message.setAttribute("role", "status");
-      root.replaceChildren(message, retryLoading(root, () => start(root, data)));
+      showLoadFailure(root, () => start(root, data));
+    }
+  }
+
+  function pageData() {
+    const data = window.SHAPIQ_PROBLY;
+    if (data?.version !== 1 || !data.home || !data.coverage || !Array.isArray(data.scenes)) return null;
+    return data;
+  }
+
+  let dataRetries = 0;
+  async function reloadPageData() {
+    for (const root of roots) {
+      const status = element("p", "help", "Loading demo data.");
+      status.setAttribute("role", "status");
+      root.replaceChildren(status);
+    }
+    const { root, version } = roots[0].dataset;
+    const loader = document.createElement("script");
+    // A browser can reuse a broken script within the same page, even after a syntax error.
+    loader.src = `${root}data.js?v=${version ?? ""}&retry=${++dataRetries}`;
+    try {
+      await new Promise((resolve, reject) => {
+        loader.onload = resolve;
+        loader.onerror = () => reject(new Error("Could not load probly demo data."));
+        document.head.appendChild(loader);
+      });
+      const data = pageData();
+      if (!data) throw new Error("Missing or unsupported probly demo data.");
+      return data;
+    } finally {
+      loader.remove();
+    }
+  }
+
+  async function startPage() {
+    try {
+      const data = pageData() ?? await reloadPageData();
+      await Promise.all(roots.map((root) => start(root, data)));
+    } catch (error) {
+      console.error(error);
+      roots.forEach((root) => showLoadFailure(root, startPage));
     }
   }
 
   protectControls();
-  roots.forEach((root) => start(root, window.SHAPIQ_PROBLY));
+  startPage();
 })();

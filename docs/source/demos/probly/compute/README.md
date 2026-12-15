@@ -159,7 +159,11 @@ a narrow touch viewport. Keep the console open to catch loading or rendering err
   the context while the global k-SII map stays fixed.
 - Block an image or layout request, then switch to that scene. Verify that no
   previous result remains, unblock the request and activate **Retry loading**
-  from the keyboard. Repeat for the coverage report.
+  from the keyboard. Repeat for the coverage report and for a cacheable response
+  with the wrong content. Retry should fetch a fresh copy of the rejected file.
+- Block the demo's `data.js` before opening the page. Unblock it after the
+  automatic retry fails. A single **Retry loading** in either section should
+  restore both the explorer and the training comparison.
 - Open **Try a question** and **Image and layout** in a short window. Navigate
   to **Reset** with the keyboard and activate it. Focus should remain in view
   when the menus collapse. Check a contrast theme too. The selected label and

@@ -3,8 +3,9 @@ Explaining Predictive Uncertainty
 
 .. rst-class:: shapiq-examples-lead
 
-Choose an object in *Garage Solo*. Select regions on the left to change what the model sees.
-Select a score and a region on the right to see how that region contributes to the score.
+Choose an object in *Garage Solo*. Select regions in **Visible input** to change what the
+model sees. Choose a score above the map, then select a region on the map to inspect its
+contribution to that score.
 For a guided comparison, open **Try a question**. Look for an example where the average
 prediction barely changes even though the models disagree much more.
 
@@ -64,8 +65,10 @@ agree, even when they are all wrong. All heads share one frozen image encoder.
 **Visible regions.** Every region groups native vision-transformer patches. The model receives
 its class token and the patch tokens for the selected regions. Gray shows where tokens were
 removed. Named regions follow parts of the scene and can cover several objects.
-Select a region on the **map** to inspect its contribution while keeping the input fixed.
-Under **Map options**, turn off **Image overlay** to compare the colors against the scale.
+Selecting a region on the **map** keeps the input fixed. Hover over a region to preview
+its contribution. Press Escape to dismiss the preview without changing your selection.
+Under **Map options**, use **Inspect region** to select a region from a list.
+Turn off **Image overlay** to compare the colors against the scale.
 
 **Contributions.** Choose probability (P), AU, EU, or TU directly above the Shapley map. Changing
 the visible regions updates the prediction table. The map stays fixed because it explains the

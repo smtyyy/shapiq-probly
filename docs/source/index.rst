@@ -183,6 +183,22 @@ Explaining Vision-Language Models
    with ProxySHAP :cite:p:`Thies.2026`. :doc:`More about this demo <demos/fixlip/index>`.
 
 
+Explaining Predictive Uncertainty
+---------------------------------
+
+Which parts of an image make the models disagree? Do the models agree on which parts matter?
+Choose an object and toggle regions under **Visible input**. Open **Try a question** to
+compare two inputs or inspect how the contribution of the guitar neck varies across models.
+
+.. shapiq-demo:: probly
+   :fallback: demos/probly/garage.png
+   :alt: A dog wearing a sombrero holds an electric guitar under a lamp in a garage.
+
+``probly`` separates uncertainty within predictions from disagreement between them.
+``shapiq`` explains which regions contribute to each. Choose **P** or **AU** to compare
+individual contributions. :doc:`How to read the maps and reproduce them <demos/probly/index>`.
+
+
 What's Inside
 -------------
 

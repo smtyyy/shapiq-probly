@@ -1,4 +1,4 @@
-"""Measure predictions of individual labels and simultaneous detection."""
+"""Measure label predictions, simultaneous detection and paired masking effects."""
 
 from __future__ import annotations
 
@@ -8,9 +8,17 @@ from typing import TYPE_CHECKING
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from experiments._shared.regions import coalition_rows
 from matplotlib.ticker import MaxNLocator
 from probly.metrics import brier_loss_per_instance, log_loss_per_instance
-from sklearn.metrics import average_precision_score, confusion_matrix, roc_curve
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    average_precision_score,
+    confusion_matrix,
+    roc_curve,
+)
+
+from shapiq import get_explicit_subsets
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -18,6 +26,7 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
     from numpy.typing import NDArray
 
+    from shapiq.typing import CoalitionMatrix
 
 STATE_NAMES = ("Neither", "Dog only", "Guitar only", "Both")
 
@@ -153,6 +162,61 @@ def joint_detection(
     return pd.DataFrame(rows), confusions
 
 
+def paired_coalitions(grid: tuple[int, int], *, seed: int, per_size: int = 3) -> CoalitionMatrix:
+    """Fix the same unique masks for every image and strategy, including both endpoints."""
+    n_players = grid[0] * grid[1]
+    rng = np.random.default_rng(seed)
+    sequences = []
+    for size in range(n_players + 1):
+        possible = get_explicit_subsets(n_players, [size])
+        rows = np.sort(rng.choice(len(possible), size=min(per_size, len(possible)), replace=False))
+        sequences.append(possible[rows])
+    return np.vstack(sequences)
+
+
+def masking_metrics(
+    labels: Sequence[str],
+    image_id: str,
+    targets: Sequence[int],
+    strategy: str,
+    method: str,
+    coalitions: CoalitionMatrix,
+    scores: NDArray[np.float64],
+    thresholds: NDArray[np.float64],
+) -> pd.DataFrame:
+    """Store paired mask-level outcomes against full-image labels and full scores."""
+    full = scores[coalitions.all(axis=1)]
+    if len(full) != 1:
+        msg = "The paired evaluation requires one fully visible coalition."
+        raise ValueError(msg)
+    rows = []
+    for label, (name, value) in enumerate(zip(labels, targets, strict=True)):
+        if value == -1:
+            continue
+        p = scores[:, label]
+        nll, brier = binary_losses(np.full(len(p), value), p)
+        rows.append(
+            pd.DataFrame(
+                {
+                    "image_id": image_id,
+                    "mask_row": np.arange(len(coalitions)),
+                    "mask_id": coalition_rows(coalitions),
+                    "visible_regions": coalitions.sum(axis=1),
+                    "strategy": strategy,
+                    "method": method,
+                    "label": name,
+                    "target": value,
+                    "probability": p,
+                    "log_loss_nats": nll,
+                    "brier": brier,
+                    "correct": (p >= thresholds[label]) == value,
+                    "abs_change_from_full": np.abs(p - full[0, label]),
+                }
+            )
+        )
+    return pd.concat(rows, ignore_index=True)
+
+
 def plot_joint_confusions(confusions: Mapping[str, NDArray[np.int_]]) -> Figure:
     """Display counts on a common scale for the ensemble and MC classifier."""
     fig, axes = plt.subplots(
@@ -160,31 +224,70 @@ def plot_joint_confusions(confusions: Mapping[str, NDArray[np.int_]]) -> Figure:
     )
     vmax = max(int(matrix.max()) for matrix in confusions.values())
     for ax, (method, matrix) in zip(axes.flat, confusions.items(), strict=True):
-        image = ax.imshow(matrix, vmin=0, vmax=vmax, cmap="Blues")
-        for (row, column), count in np.ndenumerate(matrix):
-            ax.text(
-                column,
-                row,
-                str(count),
-                ha="center",
-                va="center",
-                color="white" if count > vmax / 2 else "black",
-            )
+        ConfusionMatrixDisplay(matrix, display_labels=STATE_NAMES).plot(
+            ax=ax,
+            cmap="Blues",
+            values_format="d",
+            colorbar=False,
+            im_kw={"vmin": 0, "vmax": vmax},
+            xticks_rotation=25,
+        )
         ax.set(
-            xticks=range(4),
-            xticklabels=STATE_NAMES,
-            yticks=range(4),
-            yticklabels=STATE_NAMES,
             title="MC Dropout" if method == "mc_dropout" else method.title(),
             xlabel="Predicted state",
             ylabel="True state",
         )
-        ax.tick_params(axis="x", labelrotation=25)
     fig.colorbar(
-        image,
+        axes[0, 0].images[0],
         ax=axes.ravel().tolist(),
         label="Images",
         shrink=0.75,
         ticks=MaxNLocator(integer=True, nbins=7),
     )
+    return fig
+
+
+def plot_masking(summary: pd.DataFrame, labels: Sequence[str], method: str) -> Figure:
+    """Show one method's paired masking effects using limits shared across methods."""
+    metrics = {
+        "log_loss_nats": "Log-loss (nats)",
+        "brier": "Brier score",
+        "abs_change_from_full": "|Δp| from full image",
+    }
+    fig, axes = plt.subplots(
+        len(labels),
+        len(metrics),
+        figsize=(12, 6),
+        squeeze=False,
+        sharex=True,
+        sharey="col",
+        layout="constrained",
+    )
+    styles = {"blur": "-", "gray": "--", "mask": ":", "remove": "-."}
+    selected = summary.loc[summary["method"] == method]
+    for row, label in enumerate(labels):
+        for column, (metric, title) in enumerate(metrics.items()):
+            ax = axes[row, column]
+            for strategy, group in selected.loc[selected["label"] == label].groupby("strategy"):
+                ax.plot(
+                    group["visible_regions"],
+                    group[metric],
+                    marker=".",
+                    linestyle=styles[str(strategy)],
+                    label=str(strategy),
+                )
+            minimum, maximum = float(summary[metric].min()), float(summary[metric].max())
+            margin = max((maximum - minimum) * 0.06, 1e-10)
+            ax.set(
+                title=title if row == 0 else "",
+                ylabel=label if column == 0 else "",
+                ylim=(minimum - margin, maximum + margin),
+            )
+            if row == len(labels) - 1:
+                ax.set_xlabel("Visible regions")
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    handles, names = axes[0, -1].get_legend_handles_labels()
+    fig.legend(handles, names, title="Intervention", loc="outside lower center", ncols=4)
+    title = "MC Dropout" if method == "mc_dropout" else method.title()
+    fig.suptitle(f"Paired masking outcomes · {title}")
     return fig

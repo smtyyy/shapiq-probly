@@ -10,6 +10,8 @@ from experiments.multilabel_image_uncertainty.evaluation import (
     choose_thresholds,
     joint_detection,
     label_metrics,
+    masking_metrics,
+    paired_coalitions,
     wilson_interval,
 )
 
@@ -45,3 +47,31 @@ def test_binary_losses_count_presence_once_and_require_verified_targets() -> Non
     np.testing.assert_allclose(brier, [0.25**2] * 2)
     with pytest.raises(ValueError, match="verified binary"):
         binary_losses(np.array([1, -1]), scores)
+
+
+def test_paired_coalitions_and_loss_use_the_full_image_reference() -> None:
+    coalitions = paired_coalitions((3, 3), seed=17)
+    assert coalitions.shape == (26, 9)
+    np.testing.assert_array_equal(coalitions, paired_coalitions((3, 3), seed=17))
+    assert len(np.unique(coalitions, axis=0)) == len(coalitions)
+    assert not coalitions[0].any()
+    assert coalitions[-1].all()
+    probs = np.linspace(0.1, 0.9, len(coalitions))
+    result = masking_metrics(
+        ("Dog", "Guitar"),
+        "image",
+        (1, -1),
+        "remove",
+        "ensemble",
+        coalitions,
+        np.column_stack((probs, probs)),
+        np.array([0.5, 0.5]),
+    )
+    assert set(result["label"]) == {"Dog"}
+    assert result["mask_id"].nunique() == len(coalitions)
+    reordered = result.sample(frac=1, random_state=5)
+    recovered = (reordered["mask_id"].to_numpy()[:, None] & (1 << np.arange(8, -1, -1))) > 0
+    np.testing.assert_array_equal(recovered, coalitions[reordered["mask_row"]])
+    assert result.iloc[-1]["abs_change_from_full"] == 0.0
+    np.testing.assert_allclose(result.iloc[0]["abs_change_from_full"], 0.8)
+    np.testing.assert_allclose(result.iloc[0]["log_loss_nats"], -np.log(0.1))

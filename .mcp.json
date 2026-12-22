@@ -1,5 +1,10 @@
 {
   "mcpServers": {
+    "shapiq-atlas": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--no-sync", "python", "build_tools/dev.py", "atlas", "mcp"]
+    },
     "context7": {
       "type": "http",
       "url": "https://mcp.context7.com/mcp/oauth"

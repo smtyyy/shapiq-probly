@@ -3,3 +3,9 @@
 # Existing personal model, approval, and sandbox preferences remain user-owned.
 [mcp_servers.context7]
 url = "https://mcp.context7.com/mcp/oauth"
+
+[mcp_servers.shapiq-atlas]
+command = "uv"
+args = ["run", "--no-sync", "python", "build_tools/dev.py", "atlas", "mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 120

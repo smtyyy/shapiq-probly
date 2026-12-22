@@ -19,7 +19,7 @@ from filelock import FileLock, Timeout
 from watchfiles import awatch
 
 from . import sphinx_preview
-from .sources import EXCLUDED, FOLDERS, head
+from .sources import FOLDERS, excluded, head
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
@@ -178,8 +178,7 @@ def _watched(path: Path) -> bool:
         return path.suffix in {".py", ".toml", ".html", ".js", ".css", ".txt"}
     if path.parts[:2] == ("docs", "source") and not sphinx_preview.source_file(path):
         return "compute" in path.parts and path.suffix in {".py", ".md", ".toml"}
-    excluded = path.parts[0] != "src" and EXCLUDED.intersection(path.parts)
-    return not excluded and not any(part.startswith(".") for part in path.parts)
+    return not excluded(path)
 
 
 async def _watch(root: Path, atlas: _Preview, docs: _Preview) -> None:

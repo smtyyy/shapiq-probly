@@ -1,0 +1,41 @@
+# Longest matching symbol prefix wins. These roles describe the data flow.
+[bindings]
+"shapiq_games.probly" = ["s1", "p2", "p3"]
+"shapiq_games.probly._context" = ["p2"]
+"shapiq_games.probly._predictor" = ["s1"]
+"shapiq_games.probly._predictor._builtin_outputs" = ["p3", "p4"]
+"shapiq_games.probly._predictor.ProblyPredictor" = ["s1", "p2", "p3"]
+"shapiq_games.probly._predictor.ProblyPredictor._context" = ["p2"]
+"shapiq_games.probly._predictor.ProblyPredictor._represent" = ["p2"]
+"shapiq_games.probly._predictor.ProblyPredictor.represent" = ["p2"]
+"shapiq_games.probly._predictor.ProblyPredictor._quantify" = ["p3"]
+"shapiq_games.probly._predictor.ProblyPredictor.output" = ["s1"]
+"shapiq_games.probly._predictor.ProblyPredictor.output_key" = ["s1"]
+
+[[bridge]]
+source = "p2"
+target = "s1"
+title = "Choose what the predictor returns"
+description = """\
+Pass a probly representer to `ProblyPredictor`. Use `represent` to inspect the original \
+representation, or `evaluate_outputs` to obtain one scalar per input for each named output. A \
+custom quantifier can define other targets."""
+anchors = [
+    "probly.representer._representer.representer",
+    "shapiq_games.probly._predictor.ProblyPredictor.represent",
+    "shapiq_games.probly._predictor.ProblyPredictor.evaluate_outputs",
+]
+
+[[bridge]]
+source = "p4"
+target = "s1"
+title = "Follow one class across inputs"
+description = """\
+The built-in adapter uses `categorical_from_mean` to obtain the mean class distribution. Set \
+`class_index` once to follow that class even when another class becomes more likely. The \
+probability refers to this class, while entropy describes the whole distribution."""
+anchors = [
+    "probly.decider.categorical_distribution._common.categorical_from_mean",
+    "shapiq_games.probly._predictor._builtin_outputs",
+    "shapiq_games.probly._predictor.ProblyPredictor",
+]

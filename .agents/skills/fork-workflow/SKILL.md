@@ -5,6 +5,11 @@ description: Work with feature branches, Git worktrees and reviewed pull request
 
 Read root `AGENTS.md` and the workflow sections of `.github/CONTRIBUTING.md` before Git mutations.
 
+After setup or a branch switch, check `shapiq-atlas` via `get_status` or
+`uv run --no-sync python build_tools/dev.py atlas status`. Compare the path, HEAD and probly
+pin with the intended checkout. Discard IDs from earlier snapshots. Check the PR atlas build
+and keep publication restricted to the fork's main branch.
+
 1. Inspect the worktree, branch, remotes and uncommitted files. The repository for all pushes/PRs is
    `smtyyy/shapiq-probly`. Preserve another task's changes. A task uses `feature/<topic>` with one
    writer; create a separate worktree when concurrent work would share a branch or files.

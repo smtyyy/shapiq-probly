@@ -8,6 +8,10 @@ description: Apply the shapiq-probly readability and correctness standards when 
 Use the repository's `AGENTS.md` and any narrower instructions. For an uncertainty change, also
 use [probly-reuse](../probly-reuse/SKILL.md) before choosing an implementation.
 
+Use the worktree atlas to find reusable implementations, including plots. Follow callers and
+examples back to their full source via the MCP or terminal. Look for ambiguous names and
+unresolved calls. Test the actual behavior. Check for stale phase mappings after moves or edits.
+
 - Trace the supported entry point through the implementation, tests, and affected callers. During
   PR review, read every changed file in full, including function bodies and notebook code cells.
   Inspect generated formats such as lockfiles as structured data and check what the change affects.

@@ -17,6 +17,7 @@ outstanding prerequisite or unverified requirement and its impact.
 - [ ] Package changes pass `uv run --no-sync python build_tools/dev.py check` locally.
 - [ ] Package behavior changes have durable tests. Numerical tests use an independent oracle.
 - [ ] Disposable harnesses/setup probes remain local; committed tests do not merely mirror config.
+- [ ] Reuse checked in the worktree atlas and source. Affected pipeline links verified.
 - [ ] Public API/reference/examples and `CHANGELOG.md` are updated where relevant.
 - [ ] Optional dependencies, deterministic game contracts and data/cache isolation are preserved.
 

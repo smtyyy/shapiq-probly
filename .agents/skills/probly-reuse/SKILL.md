@@ -9,6 +9,11 @@ Before designing or reviewing an uncertainty change, read an official worked exa
 relevant library. Verify the public entry points in the dependency revision used by the checkout.
 Record the examples, reused APIs, and reason for any new adapter in the PR.
 
+Trace both pipelines and the relevant transition with the local atlas (`get_pipeline` or
+`atlas pipeline`). Search both libraries including their plots and examples before adding code.
+Verify the actual implementation and axes. Distinguish a game explaining uncertainty from
+variation across member explanations. Record a new handoff with source anchors in its own PR.
+
 - **probly.** Follow the model transformation or wrapper when needed, construction of the
   representation, and quantification. Use existing measures and decompositions for the required
   uncertainty. Evaluate that uncertainty when the task calls for evaluation. Start with

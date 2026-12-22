@@ -18,6 +18,7 @@
 "shapiq.probly._summary._sample" = ["p2"]
 "shapiq.probly._summary.summarize_explanations" = ["s4", "p2"]
 "shapiq.probly._plot" = ["s5", "s4"]
+"shapiq_games.probly._games.ImageProblyGame.from_features" = ["s2", "p2"]
 
 [[bridge]]
 source = "p2"
@@ -90,4 +91,19 @@ anchors = [
     "probly.representation.sample.numpy.NumpySample.sample_std",
     "shapiq.probly._summary.ExplanationSummary",
     "shapiq.probly._plot.member_plot",
+]
+
+[[bridge]]
+source = "s2"
+target = "p2"
+title = "Feed visible image regions to model heads"
+description = """\
+Bind a frozen vision transformer to an image and its regions. With `mask_strategy="remove"`, \
+absent patch tokens are removed before attention. `ImageProblyGame.from_features` passes the \
+resulting class-token features to the predictor for the heads."""
+anchors = [
+    "shapiq_games.vision._vit_features.ViTRegionEncoder.bind",
+    "shapiq_games.probly._games.ImageProblyGame.from_features",
+    "shapiq_games.probly._predictor.ProblyPredictor.evaluate_outputs",
+    "probly.representer.sampler._common.IterableSampler",
 ]

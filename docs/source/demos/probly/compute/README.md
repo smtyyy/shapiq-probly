@@ -71,3 +71,25 @@ every coalition for exact Shapley values and order-two k-SII. It checks baseline
 entropy decomposition, and agreement of the mean individual explanations with P and AU.
 `summarize_explanations` supplies the population SD of each term. The arrays for individual
 pairs follow the same lexicographic order as the signed pair maps.
+
+Compare the staged files in `web/` with `assets/` before copying a complete set. Keep
+`demo.js` and `demo.css`. The [provenance](../assets/predictions.json) identifies the model,
+original image, inputs and outputs. The browser checks the image and game against the
+digests in `data.js` before displaying either. The JSON file retains unrounded values, with
+member probabilities indexed by coalition then member inside each method and label.
+
+Before publishing, update the prose and numerical examples if the underlying model changed.
+Check both pages on a wide and narrow screen, using a mouse, keyboard and touch.
+
+- Choose each object and method. Toggle all regions, apply presets and reset. The percentage
+  for each independent presence question must match its active input.
+- Try each guided comparison. Switch A and B, edit either input and leave the guide. Check
+  that the masks and B minus A stay aligned. Changing a label or method clears the guide.
+- On the probability and AU maps inspect all individual contributions and their SD. Inspect
+  several pairs in both orders. Changes to the visible mask affect local scores, while the
+  global explanation stays fixed. The EU and TU views have no per-member explanation.
+- For the original ensemble, adding the neck (6) to the body (5) gives a mean probability
+  change of +38.26 percentage points for Guitar. With other regions hidden, the local pair
+  contrast is +51.99 points. Its global k-SII is −13.84 points. All use unrounded scores.
+- Test keyboard focus, touch targets, hover dismissal with Escape and an interrupted asset
+  request followed by **Retry loading**. Check signed scales with and without the photo.

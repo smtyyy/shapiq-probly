@@ -1,0 +1,1012 @@
+.probly-demo {
+  --probly-ink: var(--color-foreground-primary, #1b1e27);
+  --probly-muted: var(--color-foreground-secondary, #5b6275);
+  --probly-red: #ff0d57;
+  --probly-blue: #1e88e5;
+  --probly-no-value: #ccc;
+  --probly-zero: #fff;
+  --probly-au: #687b83;
+  --probly-eu: #ab7544;
+  --probly-scroll-space: 0.7rem;
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  color: var(--probly-ink);
+}
+
+.probly-demo [hidden] {
+  display: none;
+}
+
+.back-to-top.probly-demo-overlap:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.probly-demo :is(p, dl, ol, figure) {
+  margin-block: 0;
+}
+
+.probly-demo :is(h3, h4) {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.probly-demo-fallback {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--shapiq-radius-small);
+}
+
+.probly-demo-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.probly-demo-stack {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.probly-demo-caption,
+.probly-demo-presence-help,
+.probly-demo-help,
+.probly-demo-credit {
+  color: var(--probly-muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.probly-demo-map {
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  width: 100%;
+  max-width: 27rem;
+  overflow: hidden;
+  border: 1px solid var(--shapiq-border);
+  border-radius: var(--shapiq-radius-small);
+  box-sizing: border-box;
+  background: var(--probly-zero);
+}
+
+.probly-demo-map img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.probly-demo-map .probly-demo-overlay-photo {
+  display: none;
+}
+
+.probly-demo-map[data-overlay] .probly-demo-overlay-photo {
+  display: block;
+}
+
+.probly-demo-map[data-overlay] .probly-demo-fills {
+  opacity: 0.62;
+}
+
+.probly-demo-tiles,
+.probly-demo-fills,
+.probly-demo-outlines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.probly-demo-fills {
+  shape-rendering: crispEdges;
+}
+
+.probly-demo-outlines {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.probly-demo-outlines path {
+  display: none;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.75;
+  filter: drop-shadow(0 0 1px #22242b);
+}
+
+.probly-demo-outlines :is([data-pointed], [data-emphasis]) {
+  display: block;
+}
+
+.probly-demo-outlines [data-pointed] {
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+
+.probly-demo-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--probly-cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--probly-rows), minmax(0, 1fr));
+}
+
+.probly-demo-tile {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--probly-no-value);
+}
+
+.probly-demo-input .probly-demo-tile {
+  border-color: rgba(255, 255, 255, 0.68);
+}
+
+.probly-demo-tile.probly-demo-masked {
+  background: rgba(47, 49, 57, 0.93);
+}
+
+.probly-demo-map[data-interactive] [data-player] {
+  cursor: pointer;
+}
+
+.probly-demo-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding-inline: 0.15rem;
+  border-radius: 0.35rem;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  background: #22242b;
+  color: #fff;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  user-select: none;
+}
+
+.probly-demo-marker[data-emphasis] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #22242b;
+  font-weight: 700;
+}
+
+.probly-demo-marker[data-pointed] {
+  outline: 2px dashed #fff;
+  outline-offset: 2px;
+}
+
+.probly-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.7rem;
+}
+
+.probly-demo-field {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--probly-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.probly-demo-check {
+  display: flex;
+  gap: 0.35rem;
+  min-height: 2.45rem;
+  align-items: center;
+  color: var(--probly-muted);
+  font-size: 0.85rem;
+}
+
+.probly-demo :is(button, select, summary) {
+  font: inherit;
+}
+
+.probly-demo :is(button, select) {
+  min-height: 2.45rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--shapiq-border);
+  border-radius: var(--shapiq-radius-small);
+  background: var(--shapiq-surface-raised);
+  color: var(--probly-ink);
+}
+
+.probly-demo select {
+  height: 2.75rem;
+}
+
+.probly-demo button,
+.probly-demo summary {
+  cursor: pointer;
+}
+
+.probly-demo :is(button, select):hover {
+  border-color: var(--probly-muted);
+}
+
+.probly-demo :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--probly-ink);
+  outline-offset: 3px;
+}
+
+.probly-demo button[aria-pressed="true"] {
+  border-color: var(--probly-ink);
+  background: var(--probly-ink);
+  color: var(--shapiq-surface);
+}
+
+.probly-demo-chip-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.25rem;
+}
+
+.probly-demo-selection {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.probly-demo-chip-list button {
+  padding: 0.25rem 0.2rem;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.probly-demo-input-feedback {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 0.25rem 0.85rem;
+  max-width: 43rem;
+}
+
+.probly-demo-guide-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+}
+
+.probly-demo-guide-menu > summary {
+  min-height: 2rem;
+  padding-block: 0.35rem;
+  box-sizing: border-box;
+}
+
+.probly-demo-target-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.probly-demo-target-button strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-predictions {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.probly-demo-prediction {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--shapiq-border);
+  border-radius: var(--shapiq-radius-small);
+  background: var(--shapiq-surface);
+}
+
+.probly-demo-prediction-title {
+  font-size: 0.94rem;
+  font-weight: 650;
+}
+
+.probly-demo-rail {
+  display: grid;
+  grid-template-rows: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center start;
+  gap: 0.1rem;
+  margin-inline: 0.4rem;
+  background: linear-gradient(var(--shapiq-border), var(--shapiq-border)) left 0.5rem / 100% 1px no-repeat;
+}
+
+.probly-demo-dot,
+.probly-demo-mean {
+  position: relative;
+  grid-column: 1;
+  --dot-size: min(0.44rem, var(--probly-dot-width));
+  left: calc(var(--probly-position) - var(--dot-size) / 2);
+  width: var(--dot-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--probly-blue);
+}
+
+.probly-demo-mean {
+  grid-row: 1;
+  left: var(--probly-position);
+  width: 0.58rem;
+  height: 0.58rem;
+  border: 1px solid var(--shapiq-surface);
+  border-radius: 0.09rem;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--probly-ink);
+}
+
+.probly-demo-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--probly-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-entropy {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.probly-demo-entropy-track {
+  position: relative;
+  display: flex;
+  height: 0.48rem;
+  background: var(--shapiq-border);
+  border-radius: 0.24rem;
+}
+
+.probly-demo-entropy-track > span {
+  display: block;
+  height: 100%;
+}
+
+.probly-demo-entropy-aleatoric {
+  background: var(--probly-au);
+  border-radius: 0.24rem 0 0 0.24rem;
+}
+
+.probly-demo-entropy-epistemic {
+  background-color: var(--probly-eu);
+  background-image: repeating-linear-gradient(
+    125deg, transparent 0 3px, rgba(255, 255, 255, 0.8) 3px 4px
+  );
+}
+
+.probly-demo-entropy-track .probly-demo-entropy-end {
+  position: absolute;
+  top: -25%;
+  width: 2px;
+  height: 150%;
+  transform: translateX(-50%);
+  background: var(--probly-ink);
+}
+
+.probly-demo-pair-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+  gap: 0.35rem;
+}
+
+.probly-demo button.probly-demo-metric-button {
+  display: grid;
+  gap: 0.15rem;
+  align-content: center;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  text-align: start;
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.probly-demo-metric-button > strong {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-member-details {
+  font-size: 0.79rem;
+  color: var(--probly-muted);
+}
+
+.probly-demo-member-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.08rem 0.3rem;
+  padding-inline-start: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem 0.85rem;
+}
+
+.probly-demo-numbers > div {
+  display: grid;
+  gap: 0.08rem;
+}
+
+.probly-demo-numbers dt {
+  color: var(--probly-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.probly-demo .probly-demo-numbers dd {
+  margin: 0;
+  margin-inline-start: 0;
+  font-size: 0.88rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-scale {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 27rem;
+}
+
+.probly-demo-swatch {
+  height: 0.6rem;
+  border: 1px solid var(--probly-no-value);
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--probly-blue), var(--probly-zero), var(--probly-red));
+}
+
+.probly-demo-details {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--shapiq-border);
+  border-radius: var(--shapiq-radius-small);
+}
+
+.probly-demo-details[open] > summary {
+  margin-bottom: 0.55rem;
+}
+
+.probly-demo-details summary {
+  font-weight: 650;
+}
+
+.probly-demo-spread {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.probly-demo-spread-stats {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.probly-demo-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.probly-demo-explorer,
+.probly-demo-workspace,
+.probly-demo-workspace-details,
+.probly-demo-results {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.probly-demo-results {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+
+.probly-demo,
+.probly-demo :is(button, select, summary, input, a, [tabindex]),
+.probly-demo-toolbar,
+.probly-demo-results {
+  scroll-margin-block-start: var(--probly-scroll-space);
+}
+
+@media (max-width: 63em) {
+  .probly-demo {
+    --probly-scroll-space: calc(var(--header-height, 3rem) + 0.5rem);
+  }
+}
+
+.probly-demo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem 0.65rem;
+  min-width: 0;
+}
+
+.probly-demo-toolbar button.probly-demo-target-button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.1rem 0.3rem;
+  min-width: 0;
+  padding: 0.25rem 0.2rem;
+  font-size: 0.84rem;
+  line-height: 1.15;
+}
+
+.probly-demo-comparison-actions,
+.probly-demo-pane-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.45rem;
+}
+
+.probly-demo-pane-controls select {
+  min-width: 0;
+}
+
+.probly-demo-comparison-switches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.probly-demo-guide-question {
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.probly-demo-explorer :is(.probly-demo-input-tools, .probly-demo-map-options) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.85rem;
+}
+
+.probly-demo-explorer :is(.probly-demo-input-tools, .probly-demo-map-options)
+  > summary {
+  min-height: 2rem;
+  padding-block: 0.3rem;
+  box-sizing: border-box;
+  color: var(--probly-ink);
+  font-weight: 600;
+}
+
+.probly-demo-explorer :is(.probly-demo-input-tools, .probly-demo-map-options)
+  > :is(.probly-demo-stack, .probly-demo-controls) {
+  gap: 0.35rem 0.5rem;
+}
+
+.probly-demo-toolbar .probly-demo-target-buttons {
+  flex: 1 1 14rem;
+}
+
+.probly-demo-explorer :is(.probly-demo-input-tools, .probly-demo-map-options)[open] > * + * {
+  margin-block-start: 0.35rem;
+}
+
+.probly-demo-score-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.15rem;
+  padding-block: 0.25rem;
+  border-block: 1px solid var(--shapiq-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-score-strip > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: end;
+  text-align: center;
+  gap: 0.1rem;
+  padding: 0.2rem 0.15rem;
+  line-height: 1.2;
+}
+
+.probly-demo-score-strip dt {
+  color: var(--probly-muted);
+  font-size: 0.76rem;
+}
+
+.probly-demo .probly-demo-score-strip dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.probly-demo-score-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.probly-demo-score-table caption {
+  caption-side: bottom;
+  padding-block: 0.2rem 0;
+  color: var(--probly-muted);
+  font-size: 0.75rem;
+  text-align: start;
+}
+
+.probly-demo-score-table :is(th, td) {
+  padding: 0.25rem 0.4rem;
+  border-block-end: 1px solid var(--shapiq-border);
+  text-align: end;
+  vertical-align: middle;
+}
+
+.probly-demo-score-table td {
+  white-space: nowrap;
+}
+
+.probly-demo-score-table .probly-demo-score-code {
+  display: none;
+}
+
+.probly-demo-score-table th:first-child {
+  text-align: start;
+}
+
+.probly-demo-score-table th {
+  font-weight: 650;
+}
+
+.probly-demo-score-table [data-current] {
+  background: var(--shapiq-surface-raised);
+}
+
+.probly-demo-score-strip [data-explained] {
+  box-shadow: inset 0 -2px var(--probly-ink);
+}
+
+.probly-demo-score-table [data-explained] > th {
+  box-shadow: inset 3px 0 var(--probly-ink);
+  padding-inline-start: 0.55rem;
+}
+
+.probly-demo-score-table [data-explained] > td {
+  font-weight: 650;
+}
+
+.probly-demo-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.45rem 0.85rem;
+  max-width: min(100%, clamp(19rem, calc(76vh + 0.85rem), 43rem));
+}
+
+.probly-demo-panes > :is(.probly-demo-input-pane, .probly-demo-map-pane),
+.probly-demo-pane-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .probly-demo-panes > :is(.probly-demo-input-pane, .probly-demo-map-pane):has(> .probly-demo-pane-body) {
+    align-self: stretch;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}
+
+.probly-demo-panes .probly-demo-pane-heading {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.probly-demo-panes :is(.probly-demo-map, .probly-demo-scale) {
+  max-width: none;
+}
+
+.probly-demo-panes :is(.probly-demo-pane-controls, .probly-demo-comparison-switches) {
+  align-self: end;
+}
+
+.probly-demo-measure-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  width: 100%;
+}
+
+.probly-demo :is(.probly-demo-pane-controls, .probly-demo-comparison-switches) button,
+.probly-demo button.probly-demo-measure-button {
+  padding-inline: 0.4rem;
+  font-size: 0.83rem;
+  line-height: 1.15;
+}
+
+.probly-demo button.probly-demo-measure-button {
+  min-width: 0;
+  padding-inline: 0.15rem;
+  font-weight: 650;
+}
+
+/* Keep the controls below the maps in place when the pointer leaves a region. */
+.probly-demo-map-caption {
+  display: grid;
+}
+
+.probly-demo-map-caption > * {
+  grid-area: 1 / 1;
+}
+
+.probly-demo-map-preview,
+.probly-demo-map-readout,
+.probly-demo-map-hover,
+.probly-demo-map-hint,
+.probly-demo-map-scope {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.probly-demo-map-preview,
+.probly-demo-map-readout,
+.probly-demo-map-hover {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.probly-demo-map-scope,
+.probly-demo-map-hint {
+  color: var(--probly-muted);
+}
+
+.probly-demo-pair-contrast {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.probly-demo-pair-contrast .probly-demo-pair-cells {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-height: 41rem) {
+  @container (min-width: 32rem) {
+    .probly-demo-workspace {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      align-items: start;
+      column-gap: 1rem;
+    }
+
+    .probly-demo-workspace > :not(.probly-demo-results, .probly-demo-panes) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@container (max-width: 42rem) {
+  .probly-demo-toolbar .probly-demo-target-buttons {
+    flex-basis: 100%;
+  }
+}
+
+@container (max-width: 28rem) {
+  .probly-demo-panes {
+    column-gap: 0.5rem;
+  }
+
+  .probly-demo-score-table :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+
+  .probly-demo-score-table th:first-child {
+    width: 30%;
+  }
+}
+
+@container (max-width: 24rem) {
+  .probly-demo-results {
+    gap: 0.4rem;
+  }
+
+  .probly-demo-score-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 12rem) {
+  .probly-demo-map .probly-demo-marker {
+    min-width: 1.05rem;
+    height: 1.05rem;
+    padding-inline: 0.05rem;
+    font-size: 0.66rem;
+  }
+}
+
+@container (max-width: 10.5rem) {
+  .probly-demo-scale .probly-demo-ticks {
+    flex-wrap: wrap;
+  }
+
+  .probly-demo-scale .probly-demo-ticks > :nth-child(2) {
+    order: 1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+
+@container (max-width: 22rem) {
+  .probly-demo-score-table {
+    table-layout: fixed;
+    font-size: 0.76rem;
+  }
+
+  .probly-demo-score-table :is(th, td) {
+    padding-inline: 0.1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .probly-demo-score-table th:first-child {
+    width: 21%;
+  }
+
+  .probly-demo-score-table thead th:nth-child(4) {
+    width: 29%;
+  }
+
+  .probly-demo-score-table td {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+}
+
+@container (14rem < width <= 22rem) {
+  .probly-demo-score-table .probly-demo-score-label {
+    display: none;
+  }
+
+  .probly-demo-score-table .probly-demo-score-code {
+    display: inline;
+  }
+}
+
+/* At high text zoom, keep each number intact and repeat its column heading. */
+@container (max-width: 14rem) {
+  .probly-demo .probly-demo-score-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .probly-demo .probly-demo-score-table tbody tr {
+    display: grid;
+  }
+
+  .probly-demo-score-table tbody th:first-child {
+    width: auto;
+  }
+
+  .probly-demo .probly-demo-score-table td {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .probly-demo td[data-column]::before {
+    content: attr(data-column) / "";
+    white-space: normal;
+    text-align: start;
+  }
+}
+
+@container (max-width: 17rem) {
+  .probly-demo-panes {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.9rem;
+  }
+
+  .probly-demo-panes > :is(.probly-demo-input-pane, .probly-demo-map-pane):has(> .probly-demo-pane-body) {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .probly-demo-target-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 38rem) {
+  .probly-demo-workspace {
+    gap: 0.35rem;
+  }
+
+  .probly-demo-score-table :is(th, td) {
+    padding-block: 0.125rem;
+  }
+
+  .probly-demo-panes,
+  .probly-demo-panes > :is(.probly-demo-input-pane, .probly-demo-map-pane) {
+    row-gap: 0.2rem;
+  }
+
+  .probly-demo-results {
+    gap: 0.25rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .probly-demo :is(button, select, .probly-demo-guide-menu > summary) {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-height: 26rem) {
+  .probly-demo-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .probly-demo .probly-demo-chip-list button {
+    min-height: 2.4rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .probly-demo button[aria-pressed="true"],
+  .probly-demo-score-table [data-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: ButtonText;
+    outline-color: CanvasText;
+  }
+
+  .probly-demo-score-strip [data-explained],
+  .probly-demo-score-table [data-explained] th {
+    text-decoration: underline;
+  }
+
+  /* Keep the data marks and matching color scale visible in contrast themes. */
+  .probly-demo-map,
+  .probly-demo-swatch,
+  .probly-demo-rail,
+  .probly-demo-entropy-track {
+    forced-color-adjust: none;
+    --probly-ink: CanvasText;
+    --shapiq-surface: Canvas;
+  }
+}

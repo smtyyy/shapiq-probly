@@ -198,6 +198,12 @@ float32 class-token vector at a time and may convert it to the heads' tensor for
 ``game.masked_image(mask)`` marks absent regions in gray only for display. To compare
 approximators, pass the same scalar view to :class:`~shapiq_benchmark.Benchmark`.
 
+For binary labels that can co-occur, evaluate one binary distribution per label. Each label
+has its own probability and entropy components. The :ref:`Garage Solo walkthrough
+<probly-demo-python>` applies this to four labels and compares an ensemble with
+MC dropout. The marginal probabilities alone do not give the probability that two objects
+are present together.
+
 For CPU MC dropout, pass a probly ``Sampler`` and
 ``evaluation_context=torch_cpu_context(model)``. Scalar evaluation uses the same seed for each
 singleton input. The built-in context restores the CPU random state and the model's training

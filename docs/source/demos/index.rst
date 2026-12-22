@@ -46,8 +46,18 @@ takes too long or needs too large a model to run with the docs, and it shows wha
       model evaluations. Build your own molecule and watch your browser compute exact interactions
       live.
 
+   .. grid-item-card:: Explaining predictive uncertainty
+      :link: probly/index
+      :link-type: doc
+      :img-top: /_static/images/hero_probly_demo.png
+      :img-alt: Garage Solo with twelve named regions alongside the Shapley map for a guitar.
+
+      Which regions make a guitar easier to recognize? Explore two sources of uncertainty
+      and compare the contributions that individual models assign to the same region or pair.
+
 .. toctree::
    :hidden:
 
    fixlip/index
    graphshapiq-explorer/index
+   probly/index

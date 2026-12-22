@@ -2,6 +2,7 @@
 
 ## Development
 
+- adds the interactive Garage Solo demo with exact contributions, member comparisons and editable pairs of inputs.
 - adds shared ViT features and `ImageProblyGame.from_features` for pixel replacement, null content or token removal.
 - adds `shapiq.probly.summarize_explanations` and `shapiq.probly.member_plot` to compare contributions and interactions across models or fixed dropout draws.
 - adds `ProblyGame` and `ImageProblyGame` with shared prediction caches and independent baselines for aggregate and per-member probability and entropy.

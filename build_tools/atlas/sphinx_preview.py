@@ -11,6 +11,8 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
+from ._garage_assets import ORIGINALS, verify_assets
+
 _SOURCE_DIRS = ("src", "examples", "docs/source")
 _GENERATED = {"generated", "auto_examples", "gen_modules", "sg_execution_times.rst"}
 
@@ -21,6 +23,8 @@ def source_file(path: Path) -> bool:
         return False
     if "__pycache__" in path.parts or path.suffix in {".pyc", ".pyo"}:
         return False
+    if path in ORIGINALS:
+        return True
     if path.parts[:2] == ("docs", "source"):
         return not (
             (len(path.parts) > 2 and path.parts[2] in _GENERATED)
@@ -36,11 +40,13 @@ def inputs(root: Path) -> dict[str, str]:
         for directory, children, names in (root / folder).walk():
             children[:] = [d for d in children if source_file((directory / d).relative_to(root))]
             files.extend(directory / name for name in names)
-    return {
+    revision = {
         path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in files
         if source_file(path.relative_to(root)) and path.is_file() and not path.is_symlink()
     }
+    verify_assets(root, revision)
+    return revision
 
 
 def record_build(root: Path, revision: dict[str, str]) -> None:

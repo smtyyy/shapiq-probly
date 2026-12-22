@@ -174,11 +174,13 @@ class ProblyGame(Game):
         """Return the selected raw output for every coalition."""
         return self._evaluator.values(coalitions, self.output)
 
-    def for_output(self, name: str) -> Self:
+    def for_output(self, name: str, *, member: str | None = None) -> Self:
         """Create a scalar game view sharing the predictor and coalition cache.
 
         Args:
-            name: An output name exposed by the predictor's quantifier.
+            name: A named predictor output. For a member, choose ``"probability"`` for the
+                fixed target class or ``"entropy"`` for the member's entire class distribution.
+            member: A stable ID from the predictor's ``member_ids``. Omit for aggregate outputs.
 
         Returns:
             A game with its own normalization and precomputed scalar table. Its centering choice
@@ -188,7 +190,9 @@ class ProblyGame(Game):
             ValueError: If the output is not available.
         """
         view = copy(self)
-        view._output = _output_name(name)  # noqa: SLF001 - another instance of this class
+        view._output = (  # noqa: SLF001 - another instance of this class
+            _output_name(name) if member is None else self.predictor.output_key(name, member=member)
+        )
         view._initialize(  # noqa: SLF001 - another instance of this class
             self.n_players, normalize=self._center, verbose=self.verbose
         )
@@ -290,11 +294,13 @@ class ImageProblyGame(RegionGame):
     def _evaluate(self, coalitions: CoalitionMatrix) -> GameValues:
         return self._evaluator.values(coalitions, self.output)
 
-    def for_output(self, name: str) -> Self:
+    def for_output(self, name: str, *, member: str | None = None) -> Self:
         """Create another scalar image game sharing masking, predictor and coalition cache.
 
         Args:
-            name: An output name exposed by the predictor's quantifier.
+            name: A named predictor output. For a member, choose ``"probability"`` for the
+                fixed target class or ``"entropy"`` for the member's entire class distribution.
+            member: A stable ID from the predictor's ``member_ids``. Omit for aggregate outputs.
 
         Returns:
             An image game with its own baseline and precomputed scalar table, using the same
@@ -304,7 +310,9 @@ class ImageProblyGame(RegionGame):
             ValueError: If the output is not available.
         """
         view = copy(self)
-        view._output = _output_name(name)  # noqa: SLF001 - another instance of this class
+        view._output = (  # noqa: SLF001 - another instance of this class
+            _output_name(name) if member is None else self.predictor.output_key(name, member=member)
+        )
         RegionGame.__init__(view, normalize=self._center, verbose=self.verbose)
         return view
 

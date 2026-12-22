@@ -2,7 +2,7 @@
 
 ## Development
 
-- adds `ProblyGame` and `ImageProblyGame` with shared prediction caches and independently normalized scalar views of probability and uncertainty.
+- adds `ProblyGame` and `ImageProblyGame` with shared prediction caches and independent baselines for aggregate and per-member probability and entropy.
 - adds the optional `ProblyPredictor` adapter for named scalar outputs, custom quantifiers and reproducible CPU sampling with `torch_cpu_context`.
 - adds `region_attribution_plot` and `interaction_heatmap_plot` with shared signed color scales, optional region IDs and image overlays. Both plots are available on `InteractionValues`.
 

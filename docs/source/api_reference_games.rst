@@ -187,10 +187,31 @@ For CPU MC dropout, pass a probly ``Sampler`` and
 singleton input. The built-in context restores the CPU random state and the model's training
 flags. Supply an explicit context factory for other backends.
 
-These games explain a scalar uncertainty function. They do not yet estimate the
-uncertainty of Shapley values themselves. That future task needs fixed model-member
-or sample identities across all coalitions; model sampling, missing-feature
-imputation, and Shapley approximation are distinct sources of randomness.
+With a fixed ensemble in sample order, select an individual with
+``game.for_output("probability", member="A")`` or ``game.for_output("entropy", member="A")``.
+The first view requires a target class. The second measures the entropy of that member's
+whole distribution. Disagreement requires multiple predictions. It has no individual
+member view. The different views reuse the same prediction for each cached coalition.
+
+For tabular data, pass a predictor to the existing :class:`TabularLocalExplanation`.
+Its imputer supplies complete feature rows. For example, with a fitted classification
+forest, a background matrix and one point to explain:
+
+.. code-block:: python
+
+   from probly.representer import representer
+   from shapiq_games import ProblyPredictor, TabularLocalExplanation
+
+   sample = representer(list(forest.estimators_), sample_axis=0)
+   score = ProblyPredictor(sample, output="epistemic", base=2)
+   game = TabularLocalExplanation(
+       score, data=background, x=point, imputer="marginal",
+       sample_size=10, random_state=42, normalize=False,
+   )
+
+This measures the disagreement in bits on each completed row before averaging over
+imputations. Changing the imputation distribution changes the game.
+
 Keep supplied models and preprocessing fixed while a game or its cached views are
 in use; construct a new game after training or changing the pipeline.
 

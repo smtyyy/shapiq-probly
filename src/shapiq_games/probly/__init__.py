@@ -1,7 +1,6 @@
 """Scalar cooperative games built from probly prediction representations.
 
-The adapter keeps representation construction separate from scalar quantification. Games explain
-uncertainty, such as predictive entropy; they do not estimate uncertainty of Shapley values.
+Each view explains either an aggregate measure or one identified member of a sample.
 """
 
 from ._context import torch_cpu_context

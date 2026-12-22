@@ -209,7 +209,8 @@ class ExampleOrder:
 
 
 sphinx_gallery_conf = {
-    "examples_dirs": [str(root / "examples" / group) for group in EXAMPLE_GROUPS],
+    # Sphinx-Gallery also checks parent directories for spaces in example names.
+    "examples_dirs": [f"../../examples/{group}" for group in EXAMPLE_GROUPS],
     "gallery_dirs": [f"auto_examples/{group}" for group in EXAMPLE_GROUPS],
     # subsections as paths relative to this file; the other subsections are sorted by name
     "subsection_order": [

@@ -5,6 +5,7 @@ misc/**
 !.vscode/settings.json
 !.vscode/extensions.json
 !.vscode/tasks.json
+!.vscode/mcp.json
 !.vscode/test.env
 !.vscode/experiments.code-workspace
 

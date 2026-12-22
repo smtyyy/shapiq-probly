@@ -170,9 +170,11 @@ def run_tests(*, suite: str = "all", workers: int = 2) -> None:
     """Run the existing regular tests with bounded local parallelism.
 
     Args:
-        suite: ``all``, ``core``, ``games``, or ``benchmark``.
+        suite: ``all``, ``core``, ``games``, ``benchmark``, or ``tools``.
         workers: Number of core pytest workers; games and benchmarks run serially.
     """
+    if suite in {"all", "tools"}:
+        _run([_python(), "-m", "pytest", "build_tools/atlas/tests"])
     if suite in {"all", "core"}:
         _run(
             [
@@ -192,21 +194,25 @@ def run_tests(*, suite: str = "all", workers: int = 2) -> None:
             _run([_python(), "-m", "pytest", f"tests/shapiq_{name}"])
 
 
-def build_docs() -> None:
-    """Build the existing Sphinx documentation, treating warnings as failures."""
-    _run(
-        [
-            _python(),
-            "-m",
-            "sphinx",
-            "-W",
-            "--keep-going",
-            "-b",
-            "html",
-            "docs/source",
-            "docs/build/html",
-        ],
-    )
+def _preview(*, live: bool) -> None:
+    """Load development dependencies only for an initialized checkout."""
+    from importlib.util import find_spec
+
+    if not all(
+        find_spec(name)
+        for name in ("sphinx", "sphinx_gallery", "filelock", "watchfiles", "aiohttp")
+    ):
+        msg = "Run uv run --no-project --python 3.12 python build_tools/dev.py setup --docs first."
+        raise RuntimeError(msg)
+    os.environ.update(_environment(ROOT))
+    if live:
+        from atlas.live import serve
+
+        serve(ROOT)
+    else:
+        from atlas.sphinx_preview import full_build
+
+        full_build(ROOT)
 
 
 def main() -> int:
@@ -218,13 +224,19 @@ def main() -> int:
     commands.add_parser("quality", help="Run all commit-stage quality checks")
     test_parser = commands.add_parser("test", help="Run existing regular tests (no heavy opt-in)")
     test_parser.add_argument(
-        "--suite", choices=("all", "core", "games", "benchmark"), default="all"
+        "--suite", choices=("all", "core", "games", "benchmark", "tools"), default="all"
     )
     test_parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
     commands.add_parser("check", help="Run quality checks and all regular tests before pushing")
     commands.add_parser(
         "docs", help="Build Sphinx HTML with warnings as errors (needs setup --docs)"
     )
+    commands.add_parser("live", help="Preview the atlas and documentation locally")
+    atlas_parser = commands.add_parser("atlas", help="Explore the current source index")
+    if sys.argv[1:2] == ["atlas"]:
+        from atlas import cli
+
+        cli.configure(atlas_parser)
     args = parser.parse_args()
     try:
         if args.command == "setup":
@@ -236,11 +248,13 @@ def main() -> int:
         elif args.command == "check":
             quality()
             run_tests()
+        elif args.command == "atlas":
+            cli.run(ROOT, args)
         else:
-            build_docs()
+            _preview(live=args.command == "live")
     except subprocess.CalledProcessError as exc:
         return exc.returncode
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         sys.stderr.write(f"{exc}\n")
         return 1
     return 0

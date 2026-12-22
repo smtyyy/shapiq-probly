@@ -1,0 +1,87 @@
+name: Architecture atlas
+
+on:
+    pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: atlas-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    verify:
+        if: github.repository == 'smtyyy/shapiq-probly'
+        name: Verify the atlas and local preview
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            digest: ${{ steps.build.outputs.digest }}
+        steps:
+            -   uses: actions/checkout@v7
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                    persist-credentials: false
+            -   uses: astral-sh/setup-uv@v7
+                with:
+                    python-version: "3.12"
+                    enable-cache: true
+            -   name: Install only the developer tools and small gallery test dependencies
+                run: uv sync --locked --only-group atlas --only-group test --only-group gallery
+            -   name: Build from committed files
+                id: build
+                run: |
+                    python=.venv/bin/python
+                    "$python" build_tools/dev.py atlas build --public
+                    page=.local-checks/atlas/public/index.html
+                    grep -q '<meta name="robots" content="noindex' "$page"
+                    grep -q "$(git rev-parse HEAD)" "$page"
+                    echo "digest=$(sha256sum "$page" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+            -   name: Check CLI, MCP, source analysis and preview updates
+                run: |
+                    .venv/bin/python build_tools/dev.py test --suite tools
+                    .venv/bin/python -m pytest build_tools/atlas/tests/sphinx_integration.py
+            -   name: Check the real atlas in Chromium
+                run: |
+                    npm install --prefix "$RUNNER_TEMP" --no-save --no-audit --no-fund playwright@1.58.2
+                    "$RUNNER_TEMP/node_modules/.bin/playwright" install --with-deps chromium
+                    NODE_PATH="$RUNNER_TEMP/node_modules" node build_tools/atlas/browser/check.cjs .local-checks/atlas/public/index.html
+            -   uses: actions/upload-pages-artifact@v5
+                if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+                with:
+                    path: .local-checks/atlas/public
+
+    deploy:
+        if: github.repository == 'smtyyy/shapiq-probly' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        name: Publish the verified main revision
+        needs: verify
+        runs-on: ubuntu-latest
+        timeout-minutes: 12
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            -   uses: actions/deploy-pages@v5
+                id: deployment
+            -   name: Verify the public response including revision and indexing directive
+                env:
+                    URL: ${{ steps.deployment.outputs.page_url }}
+                    DIGEST: ${{ needs.verify.outputs.digest }}
+                run: |
+                    for attempt in {1..18}; do
+                        if curl -fsSL --max-time 20 "${URL}?rev=${GITHUB_SHA}" -o page.html &&
+                           echo "$DIGEST  page.html" | sha256sum --check &&
+                           grep -q '<meta name="robots" content="noindex' page.html &&
+                           grep -q "$GITHUB_SHA" page.html; then
+                            exit 0
+                        fi
+                        sleep 10
+                    done
+                    exit 1

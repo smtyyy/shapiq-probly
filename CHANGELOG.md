@@ -2,6 +2,7 @@
 
 ## Development
 
+- adds the optional `ProblyPredictor` adapter for named scalar outputs, custom quantifiers and reproducible CPU sampling with `torch_cpu_context`.
 - adds `region_attribution_plot` and `interaction_heatmap_plot` with shared signed color scales, optional region IDs and image overlays. Both plots are available on `InteractionValues`.
 
 ## v1.9.0 (2026-12-03)

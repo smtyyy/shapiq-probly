@@ -1,0 +1,43 @@
+[encoder]
+model = "google/vit-base-patch32-384"
+revision = "d285164d04ed60526ea1b462ba8cc7afbe53a31b"
+labels = ["Dog", "Guitar", "Hat", "Lamp"]
+headFingerprint = "ed404a37e6f8d178e332af5965096861c6d3b0d931eaa82f95769ec92068c9c5"
+dataManifestSha256 = "34137b27b3c26567191c71709220b74151f2b4bea153d119013184801c7365c6"
+headSeeds = [0, 1, 2]
+dropoutSeed = 17
+dropoutDraws = 32
+
+[garage]
+title = "Garage Solo"
+image = "garage.png"
+alt = "A dog in a sombrero holds an electric guitar in a garage."
+credit = "AI-generated with ImageGen"
+truth = { Dog = 1, Guitar = 1, Hat = 1, Lamp = 1 }
+names = [
+  "Lamp", "Hat", "Face", "Jacket", "Foreground paw", "Guitar body",
+  "Guitar neck", "Paw on the neck", "Legs", "Stool", "Garage wall", "Doorway and sky",
+]
+parts = [
+  "000111111BBB",
+  "001111111BBB",
+  "0A111222BBBB",
+  "AA113222BBBB",
+  "AAA3333BB666",
+  "AA333346666B",
+  "AA33455677BB",
+  "AA3555577BBB",
+  "AA355588BBBB",
+  "AA85588BBBBB",
+  "AA89999BBBBB",
+  "AA99999BBBBB",
+]
+presets = { "Head and hat" = [1, 2], "Guitar and fretting paw" = [5, 6, 7], "Garage background" = [0, 10, 11] }
+
+# Keep the original holdouts in split order even though the photos are no longer displayed.
+# Each value is the 64-bit difference hash of the corresponding canonical RGB input.
+[reserved]
+"https://www.flickr.com/photos/90461913@N00/6987465399" = "f0d8e9d9acec7070"
+"https://www.flickr.com/photos/perspective/44598983" = "79e591a1a1999390"
+"https://www.flickr.com/photos/56087830@N00/2652204797" = "4be3cf1f1f73e36c"
+"https://www.flickr.com/photos/yandle/308774280" = "18bbbb9b13340dbb"

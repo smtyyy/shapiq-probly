@@ -1,0 +1,56 @@
+# Reproduce the Garage Solo uncertainty demo
+
+Run the commands from the repository root with the locked games and probly-torch extras.
+Viewing the published demo requires only the static documentation. The scripts below are for
+reproducing the underlying fit, predictions and explanations. The demo has no model server.
+
+## Fit three heads for four presence questions
+
+The original [Garage Solo image](garage_solo.png) was generated with ImageGen. The canonical
+[model input](../assets/garage.png) is a bilinear resize to 384 × 384 pixels. Neither image
+is a training example. The [configuration](scenes.toml) preserves the original held-out source
+URLs and 64-bit difference hashes. Training rejects matches by source or within four hash bits
+as well as repeated image IDs and original checksums, including when replaying a prepared split.
+
+```sh
+compute=docs/source/demos/probly/compute
+run_dir="$compute/results"
+uv run --no-sync python "$compute/train_heads.py" --output "$run_dir"
+```
+
+This step may download several GB of Open Images annotations, metadata and images plus the
+pinned ViT-B/32 weights. Reuse an existing model cache with `HF_HOME`. Use `--annotations` for
+a local annotation cache, `--reuse-images` for a directory with `SPLIT/ID.jpg`, or
+`--prepared-data PATH/TO/training-data.json` for a saved split with the original images.
+Keep downloaded data and checkpoints in ignored local directories. The frozen encoder uses
+CUDA, Apple MPS or CPU. Pass `--device cpu`, `--device mps` or `--device cuda` to override.
+
+Three independently initialized heads share the frozen features. Each head fits four binary
+outputs. Unknown labels are masked during training and evaluation. Validation log loss selects
+the checkpoint for each head. The [test profile](../assets/training.json) records held-out
+metrics, split IDs and versions. The quota sample does not estimate label prevalence.
+
+The script writes `heads-four-label.pt`, `training-data.json` and `training-report.json`.
+If the fit changed, copy `scenes.toml` to your run directory and update `encoder.headFingerprint`
+and `encoder.dataManifestSha256` from the training report. Use that configuration consistently.
+Numerical results may differ across devices and versions.
+
+## Record every region selection
+
+```sh
+config="$compute/scenes.toml"
+uv run --no-sync python "$compute/capture.py" \
+  --heads "$run_dir/heads-four-label.pt" --config "$config" --output "$run_dir"
+```
+
+Each of the 144 native tokens belongs to one named region. Region 0 is the most significant
+bit in the 12-bit coalition ID. Only selected patches and the class token enter attention.
+The script verifies the canonical image and stores frozen features separately from the heads.
+Pass `--features-only` without `--heads` to encode first, or `--feature-dir` to reuse a compatible
+cache. Keep a separate output directory for each fit. Recapturing replaces the local archive.
+
+The local `garage-parts.npz` records all 4,096 Boolean masks, four labels, and unrounded
+probabilities with axes (member, coalition, label). The three heads keep their order throughout.
+For MC dropout, probly samples the first trained head 32 times per singleton input. Fixed
+feature shape, a fixed sequence of dropout calls and a restored CPU seed align each draw
+across masks. A seed alone cannot ensure this for input-dependent randomness.

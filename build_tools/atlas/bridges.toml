@@ -11,6 +11,9 @@
 "shapiq_games.probly._predictor.ProblyPredictor._quantify" = ["p3"]
 "shapiq_games.probly._predictor.ProblyPredictor.output" = ["s1"]
 "shapiq_games.probly._predictor.ProblyPredictor.output_key" = ["s1"]
+"shapiq_games.probly._games" = ["s2"]
+"shapiq_games.probly._games.ProblyGame.for_output" = ["s1", "s2"]
+"shapiq_games.probly._games.ImageProblyGame.for_output" = ["s1", "s2"]
 
 [[bridge]]
 source = "p2"
@@ -38,4 +41,19 @@ anchors = [
     "probly.decider.categorical_distribution._common.categorical_from_mean",
     "shapiq_games.probly._predictor._builtin_outputs",
     "shapiq_games.probly._predictor.ProblyPredictor",
+]
+
+[[bridge]]
+source = "p3"
+target = "s2"
+title = "Explain uncertainty as a game score"
+description = """\
+For an unweighted categorical sample, probly decomposes total entropy into mean member entropy \
+and disagreement. Select one score with `for_output`. The views share cached scores but each \
+uses its own empty coalition when centering is enabled."""
+anchors = [
+    "probly.quantification._quantification.decompose",
+    "shapiq_games.probly._games.ProblyGame.for_output",
+    "shapiq_games.probly._games.ImageProblyGame.for_output",
+    "shapiq_games.probly._games._CoalitionEvaluator.values",
 ]

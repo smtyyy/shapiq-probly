@@ -21,3 +21,4 @@ exclude CLAUDE.md
 exclude .editorconfig
 exclude .mcp.json
 exclude build_tools/dev.py
+prune build_tools/atlas

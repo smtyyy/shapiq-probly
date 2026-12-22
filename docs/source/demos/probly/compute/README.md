@@ -54,3 +54,20 @@ probabilities with axes (member, coalition, label). The three heads keep their o
 For MC dropout, probly samples the first trained head 32 times per singleton input. Fixed
 feature shape, a fixed sequence of dropout calls and a restored CPU seed align each draw
 across masks. A seed alone cannot ensure this for input-dependent randomness.
+
+## Prepare and check the static assets
+
+```sh
+uv run --no-sync python "$compute/pack.py" \
+  --config "$config" --results "$run_dir" --assets "$run_dir/web" \
+  --training-report "$run_dir/training-report.json" \
+  --training-inputs "$run_dir/training-data.json"
+```
+
+To repack the original capture with the published profile, omit the last two arguments.
+For each target the packer reconstructs a binary probly sample and uses a shared
+`ProblyGame` for the four scores and the individual probabilities and entropies. It enumerates
+every coalition for exact Shapley values and order-two k-SII. It checks baseline, efficiency,
+entropy decomposition, and agreement of the mean individual explanations with P and AU.
+`summarize_explanations` supplies the population SD of each term. The arrays for individual
+pairs follow the same lexicographic order as the signed pair maps.

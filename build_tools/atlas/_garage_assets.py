@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import tomllib
 from pathlib import Path
 
 DEMO = Path("docs/source/demos/probly")
-CONFIG = DEMO / "compute/scenes.toml"
-ORIGINALS = (CONFIG, DEMO / "compute/garage_solo.png")
+COMPUTE = DEMO / "compute"
+CONFIG = COMPUTE / "scenes.toml"
+ORIGINALS = (CONFIG, COMPUTE / "garage_solo.png")
+PREVIEW_FILES = {*ORIGINALS, COMPUTE, COMPUTE / "README.md"}
 
 
 def verify_assets(root: Path, inputs: dict[str, str]) -> None:
@@ -34,9 +35,7 @@ def verify_assets(root: Path, inputs: dict[str, str]) -> None:
         report = json.loads((root / folder / "predictions.json").read_text(encoding="utf-8"))
         entry = (root / folder / "data.js").read_text(encoding="utf-8").strip()
         hashes = report["sha256"]
-        digests = {
-            path.name: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in ORIGINALS
-        }
+        digests = {path.name: inputs[path.as_posix()] for path in ORIGINALS}
         for name in ("garage.png", "garage-parts.json", "training.json"):
             digests[name] = inputs[(folder / name).as_posix()]
         broken = [name for name, digest in digests.items() if hashes.get(name) != digest]

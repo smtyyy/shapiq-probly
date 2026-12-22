@@ -16,10 +16,18 @@ def test_partial_demo_update_is_rejected(tmp_path: Path) -> None:
     target = tmp_path / demo
     shutil.copytree(source / "assets", target / "assets")
     (target / "compute").mkdir()
-    for name in ("scenes.toml", "garage_solo.png"):
+    for name in ("scenes.toml", "garage_solo.png", "README.md"):
         shutil.copyfile(source / "compute" / name, target / "compute" / name)
         assert source_file(demo / "compute" / name)
     baseline = inputs(tmp_path)
+    for name in ("scenes.toml", "garage_solo.png", "README.md"):
+        assert (demo / "compute" / name).as_posix() in baseline
+    assert not source_file(demo / "compute/train_heads.py")
+    photo = target / "compute/garage_solo.png"
+    photo.write_bytes(b"partial")
+    with pytest.raises(ValueError, match=r"garage_solo\.png"):
+        inputs(tmp_path)
+    shutil.copyfile(source / "compute/garage_solo.png", photo)
     for name in ("garage-parts.json", "garage.png", "training.json", "data.js"):
         path = target / "assets" / name
         path.write_text("partial", encoding="utf-8")

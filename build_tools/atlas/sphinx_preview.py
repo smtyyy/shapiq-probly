@@ -11,7 +11,7 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
-from ._garage_assets import ORIGINALS, verify_assets
+from ._garage_assets import PREVIEW_FILES, verify_assets
 
 _SOURCE_DIRS = ("src", "examples", "docs/source")
 _GENERATED = {"generated", "auto_examples", "gen_modules", "sg_execution_times.rst"}
@@ -23,7 +23,7 @@ def source_file(path: Path) -> bool:
         return False
     if "__pycache__" in path.parts or path.suffix in {".pyc", ".pyo"}:
         return False
-    if path in ORIGINALS:
+    if path in PREVIEW_FILES:
         return True
     if path.parts[:2] == ("docs", "source"):
         return not (

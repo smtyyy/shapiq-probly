@@ -138,6 +138,10 @@ Where to Start
      - :class:`~shapiq.explainer.TabPFNExplainer`
    * - explain predictive uncertainty from probly representations
      - :ref:`games-probly`
+   * - show signed contributions per model or draw
+     - :func:`~shapiq.probly.member_plot`
+   * - compare explanations across models or fixed dropout draws
+     - :func:`~shapiq.probly.summarize_explanations`
    * - compute every index of a small game exactly
      - :class:`~shapiq.game_theory.ExactComputer`
    * - estimate the values of a large game
@@ -160,6 +164,7 @@ Modules
    :nosignatures:
 
    shapiq.interaction_values
+   shapiq.probly
    shapiq.game
    shapiq.explainer
    shapiq.approximator

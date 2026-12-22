@@ -52,7 +52,7 @@ function showDefinition(n) {
     ${relationship("Members", info.children, (id) => symbolLinks([id]))}
     <h3>Static evidence</h3>
     <p class="note">Calls are identified in source. The indexer does not run tests or examples.</p>
-    ${relationship("Calls in tests, examples and docs", info.calls, evidence, true)}
+    ${relationship("Calls in tests, examples, experiments and docs", info.calls, evidence, true)}
     ${relationship("Other references", references, evidence)}
     ${!info.calls.length && !references.length ? "<p>No external references indexed.</p>" : ""}
     ${relationship("Outgoing relationships", info.outgoing, edge)}
@@ -106,7 +106,7 @@ function searchSymbols(params) {
         if (role === "call" && !info.calls.length) continue;
         if (role === "unresolved" && !n.unresolved?.length) continue;
         if (
-            ["example", "test", "doc"].includes(role) &&
+            ["example", "experiment", "test", "doc"].includes(role) &&
             ![...info.references, ...info.calls].some((site) => files[site.file].role === role)
         )
             continue;
@@ -177,6 +177,7 @@ function showExplorer(params) {
           [
               ["test", "Test references"],
               ["example", "Example references"],
+              ["experiment", "Experiment references"],
               ["doc", "Doc references"],
               ["call", "Indexed calls"],
               ["unresolved", "Unresolved calls"],

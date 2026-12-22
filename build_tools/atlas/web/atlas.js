@@ -21,6 +21,7 @@ const roles = {
     doc: "Docs",
     test: "Test",
     example: "Example",
+    experiment: "Experiment",
     other: "Other",
 };
 const kinds = {

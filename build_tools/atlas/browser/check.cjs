@@ -98,6 +98,44 @@ async function checkExplorer(page) {
     await assertFits(page);
 }
 
+async function checkExperiments(page) {
+    const notebook = (file) =>
+        file.path.startsWith("experiments/") &&
+        !file.path.includes("/tests/") &&
+        file.path.endsWith(".ipynb");
+    const notebooks = files.filter(notebook);
+    if (!notebooks.length) return;
+    for (const file of notebooks) assert.equal(file.role, "experiment", file.path);
+    const [id, file] = usage.find(
+        ([, f, , , negative]) =>
+            files[f].lib === "shapiq" && files[f].role === "experiment" && !negative,
+    );
+    await open(page, "Explorer");
+    await page.getByLabel("Any evidence").selectOption("experiment");
+    await page.getByRole("searchbox", { name: "Search symbols" }).fill(nodes[id].q);
+    await page.getByRole("heading", { name: nodes[id].q, exact: true }).waitFor();
+    await page
+        .getByRole("complementary")
+        .getByRole("link")
+        .filter({ hasText: files[file].path })
+        .filter({ hasText: "Experiment · L" })
+        .first()
+        .click();
+    await page.getByRole("heading", { name: files[file].path, exact: true }).waitFor();
+    await page.getByLabel("All file types").selectOption("experiment");
+    const search = page.getByRole("searchbox", { name: "Search files and code" });
+    for (const notebook of notebooks) {
+        await search.fill(notebook.path);
+        await page.getByRole("heading", { name: notebook.path, exact: true }).waitFor();
+        await page
+            .locator("#results")
+            .getByText(/· Experiment/)
+            .first()
+            .waitFor();
+    }
+    await assertFits(page);
+}
+
 async function checkCode(page) {
     await open(page, "Code");
     const search = page.getByRole("searchbox", { name: "Search files and code" });
@@ -188,6 +226,7 @@ async function run() {
             await checkPipelines(page);
             await checkExplorer(page);
             await checkCode(page);
+            await checkExperiments(page);
             await checkMap(page);
             await open(page, "Sources");
             for (const project of Object.values(projects)) {

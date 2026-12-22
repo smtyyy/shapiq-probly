@@ -52,7 +52,7 @@ REGIONS = {
     "examples": "example",
     "docs": "doc",
     "tutorials": "example",
-    "experiments": "example",
+    "experiments": "experiment",
 }
 
 

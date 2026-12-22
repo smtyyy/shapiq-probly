@@ -143,7 +143,8 @@ changelog = "https://github.com/mmschlk/shapiq/blob/main/CHANGELOG.md"
 testpaths = [
   "tests/shapiq",
   "tests/shapiq_games",
-  "tests/shapiq_benchmark"
+  "tests/shapiq_benchmark",
+  "build_tools/atlas/tests"
 ]
 pythonpath = ["src"]
 minversion = "8.0"
@@ -243,7 +244,8 @@ exclude = [
 "src/shapiq_games/typing.py" = [
     "A005",  # mirrors shapiq.typing
 ]
-"{tests/*.py,experiments/*/tests/*.py}" = [
+"build_tools/atlas/tests/*.py" = ["TID252"]  # import the local tool package in isolation
+"{tests/*.py,experiments/*/tests/*.py,build_tools/atlas/tests/*.py}" = [
     # "ALL",
     "S101", # we need asserts in tests
     "D",    # test docstrings don't matter too much
@@ -302,10 +304,11 @@ exclude = [
 convention = "google"
 
 [tool.ty.src]
-include = ["src/shapiq", "src/shapiq_games", "src/shapiq_benchmark", "build_tools/dev.py"]
+include = ["src/shapiq", "src/shapiq_games", "src/shapiq_benchmark", "build_tools/dev.py", "build_tools/atlas"]
 exclude = ["tests", "docs", "benchmark", "scripts"]
 
 [tool.ty.environment]
+extra-paths = ["build_tools"]
 python-version = "3.12"
 python = "./.venv"
 python-platform = "linux"
@@ -366,20 +369,30 @@ lint = [
     "pre-commit>=4.3.0",  # for running the linters pre-commit hooks
     "ty>=0.0.21",         # for type checking
 ]
+gallery = [
+    "sphinx>=9.1.0",
+    "sphinx-gallery",
+    "matplotlib",
+]
 docs = [
-    "sphinx>=9.1.0",            # documentation generator
+    {include-group = "gallery"},
     "furo",                     # beautiful sphinx theme
     "myst-parser",              # Markdown support for Sphinx
     "sphinx-copybutton",        # copy button for code blocks
     "sphinx-autodoc-typehints", # include typehints in docs
     "sphinxcontrib-bibtex",     # references based on bibtex
     "ipython>=9.0.0",           # for code execution in sphinx-gallery
-    "sphinx-gallery",           # gallery of examples from Python scripts
-    "matplotlib",               # required for sphinx-gallery thumbnails
     "sphinx-design>=0.7.0",     # cards and grids on the landing and gallery pages
     {include-group = "ml"}
 ]
+atlas = [
+    "mcp>=1.26,<2",
+    "filelock>=3.15",
+    "aiohttp>=3.14",
+    "watchfiles>=1.0",
+]
 dev = [
+    {include-group = "atlas"},
     "notebook>=7.3.3",
     "ipywidgets",
     {include-group = "test"},

@@ -154,7 +154,15 @@ The built-in quantifier makes these outputs available.
      - Probability of a fixed ``class_index`` in the distribution or the sample mean. Supply
        ``class_index`` explicitly to enable it.
 
-Entropy uses natural logarithms with ``base=None`` (nats). A custom quantifier can supply other
+To retain individual outputs, pass ``member_ids=("A", "B")`` in the fixed order of the
+sample. Select a key with ``predictor.output_key("entropy", member="A")``, or use
+``"probability"`` with a fixed class index. For a scalar prediction, index the mapping
+returned by ``evaluate_outputs`` with this key. An unnamed sample only records positions.
+The caller must keep these positions aligned across all inputs. Reusing the same seed is
+sufficient only when the stochastic computation consumes randomness in the same way.
+
+Entropy uses natural logarithms with ``base=None`` (nats) or a finite base above one.
+A custom quantifier owns its output names and can supply other
 named scalar outputs. The built-in quantifier rejects weighted samples because the pinned
 probly revision does not apply weights consistently to the entropy components.
 

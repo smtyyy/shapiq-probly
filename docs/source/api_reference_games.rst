@@ -212,6 +212,27 @@ forest, a background matrix and one point to explain:
 This measures the disagreement in bits on each completed row before averaging over
 imputations. Changing the imputation distribution changes the game.
 
+To compare explanations across members, keep the target, units and intervention fixed.
+The :ref:`digit example <probly-image-example>` shows the full comparison.
+
+.. code-block:: python
+
+   from shapiq import ExactComputer
+   from shapiq.probly import summarize_explanations
+
+   results = {
+       key: ExactComputer(game.for_output("entropy", member=key))(index="SV", order=1)
+       for key in ("A", "B")
+   }
+   summary = summarize_explanations(results)
+   print(summary.mean[(0,)], summary.std[(0,)])
+
+The mean contribution to member entropy coincides with the contribution to aleatoric
+uncertainty for an equally weighted sample. Its spread describes how the members differ
+in their explanations. It is not the contribution to epistemic uncertainty. For
+complete exact k-SII results, pass ``implicit_zeros=True`` to restore zero terms omitted
+by aggregation. Keep the default for partial results and compare only matching terms.
+
 Keep supplied models and preprocessing fixed while a game or its cached views are
 in use; construct a new game after training or changing the pipeline.
 

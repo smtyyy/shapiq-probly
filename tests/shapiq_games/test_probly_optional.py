@@ -23,6 +23,17 @@ def test_public_imports_do_not_require_probly_torch_or_jax():
         sys.meta_path.insert(0, MissingOptionalPackages())
         import numpy as np
         import shapiq
+        from shapiq.probly import summarize_explanations
+        assert 'shapiq_games' not in sys.modules
+        explanation = shapiq.InteractionValues(
+            {(0,): 1.0}, index="SV", n_players=1, min_order=1, max_order=1,
+        )
+        try:
+            summarize_explanations({"a": explanation})
+        except ImportError as error:
+            assert 'shapiq[probly]' in str(error), str(error)
+        else:
+            raise AssertionError('A summary must explain its missing dependency')
         import shapiq_games
         from shapiq_games import ImageProblyGame, ProblyGame, ProblyPredictor, torch_cpu_context
 

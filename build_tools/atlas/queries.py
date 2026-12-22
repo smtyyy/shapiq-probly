@@ -113,7 +113,7 @@ class Queries:
         }
 
     def search_code(self, query: str, offset: int = 0, limit: int = 12) -> dict[str, object]:
-        """Find a literal substring in code, tests, documentation and examples."""
+        """Find a literal in code, tests, documentation, examples and experiments."""
         if not query.strip():
             msg = "Provide a literal to search for."
             raise ValueError(msg)
@@ -176,7 +176,7 @@ class Queries:
         for key, fid, line, _, negative in index["usage"]:
             if key == n["id"]:
                 sites[fid, line] = "expected error" if negative else "call"
-        priority = {"example": 0, "test": 1, "doc": 2}
+        priority = {"example": 0, "experiment": 1, "test": 2, "doc": 3}
         items = []
         for (fid, line), kind in sites.items():
             file = index["files"][fid]
@@ -188,5 +188,7 @@ class Queries:
                     "text": lines[line - 1][:300] if 0 < line <= len(lines) else "",
                 }
             )
-        items.sort(key=lambda hit: (hit["kind"] != "call", priority.get(hit["role"], 3)))
+        items.sort(
+            key=lambda hit: (hit["kind"] != "call", priority.get(hit["role"], len(priority)))
+        )
         return {**_describe(index, n), **_page(items, offset, limit)}

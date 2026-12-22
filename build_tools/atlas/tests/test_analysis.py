@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import textwrap
 from typing import TYPE_CHECKING
 
 import pytest
 
+from .. import cli, queries
 from ..analysis import analyze
 from ..phases import classify
 
@@ -360,6 +362,31 @@ class TestAnalysis:
         assert ("demo.core.score", "docs/source/demos/one/assets/demo.js", 1) in self.refs
         sites = sorted((self.files[f]["path"], line) for _, f, line, _, _ in self.graph["usage"])
         assert sites == [("docs/source/guide.rst", 12), ("docs/tutorial.md", 3)]
+
+    def test_experiment_notebooks_keep_their_role_in_queries(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Show notebooks as experiments while preserving nested tests and gallery examples."""
+        self._put("src/demo/__init__.py", "def score(): pass")
+        source = "from demo import score\nscore()"
+        self._put("examples/show.py", source)
+        self._put("experiments/tests/test_score.py", source)
+        self._put(
+            "experiments/demo/run.ipynb",
+            json.dumps({"cells": [{"cell_type": "code", "source": source}]}),
+        )
+        self._index()
+        monkeypatch.setattr(queries, "load", lambda _: {**self.graph, "basis": "fixture"})
+        parser = argparse.ArgumentParser()
+        cli.configure(parser)
+        cli.run(self.root, parser.parse_args(["grep", "score()"]))
+        results = json.loads(capsys.readouterr().out)["items"]
+        notebook = next(hit for hit in results if hit["path"].endswith(".ipynb"))
+        assert (notebook["role"], notebook["cell"], notebook["cell_line"]) == ("experiment", 1, 2)
+        cli.run(self.root, parser.parse_args(["examples", "demo.score"]))
+        sites = json.loads(capsys.readouterr().out)["items"]
+        calls = [hit for hit in sites if hit["kind"] == "call"]
+        assert [hit["role"] for hit in calls] == ["example", "experiment", "test"]
 
     def test_notebook_cells_and_magic(self) -> None:
         """Keep notebook cell numbers and imports across code cells, dropping outputs."""

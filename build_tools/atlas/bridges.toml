@@ -14,6 +14,10 @@
 "shapiq_games.probly._games" = ["s2"]
 "shapiq_games.probly._games.ProblyGame.for_output" = ["s1", "s2"]
 "shapiq_games.probly._games.ImageProblyGame.for_output" = ["s1", "s2"]
+"shapiq.probly" = ["s4"]
+"shapiq.probly._summary._sample" = ["p2"]
+"shapiq.probly._summary.summarize_explanations" = ["s4", "p2"]
+"shapiq.probly._plot" = ["s5", "s4"]
 
 [[bridge]]
 source = "p2"
@@ -56,4 +60,34 @@ anchors = [
     "shapiq_games.probly._games.ProblyGame.for_output",
     "shapiq_games.probly._games.ImageProblyGame.for_output",
     "shapiq_games.probly._games._CoalitionEvaluator.values",
+]
+
+[[bridge]]
+source = "s4"
+target = "p2"
+title = "Compare explanations across members"
+description = """\
+Keep each model or draw fixed across coalitions. Explain its class probability or entropy \
+separately. `summarize_explanations` aligns matching player tuples and stores each member’s \
+baseline and contributions as one row of a probly sample."""
+anchors = [
+    "shapiq_games.probly._games.ProblyGame.for_output",
+    "shapiq.interaction_values.InteractionValues",
+    "shapiq.probly._summary.summarize_explanations",
+    "probly.representation.sample._common.Sample",
+]
+
+[[bridge]]
+source = "p2"
+target = "s5"
+title = "See which contributions vary"
+description = """\
+`member_plot` shows signed member contributions and their mean. The optional standard deviation \
+uses `ddof=0` and describes the supplied members. It gives no confidence bounds. Approximate \
+explanations can also vary because of numerical estimation."""
+anchors = [
+    "probly.representation.sample.numpy.NumpySample.sample_mean",
+    "probly.representation.sample.numpy.NumpySample.sample_std",
+    "shapiq.probly._summary.ExplanationSummary",
+    "shapiq.probly._plot.member_plot",
 ]

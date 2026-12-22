@@ -142,6 +142,13 @@ def test_unresolved_integration_cannot_be_published(checkout):
         snapshot.load(checkout)
 
 
+def test_packages_named_models_are_distinct_from_local_model_artifacts(checkout):
+    module = Path("src/shapiq/models/predictor.py")
+    (checkout / module.parent).mkdir()
+    (checkout / module).write_text("class Predictor: pass", encoding="utf-8")
+    assert module in sources.working_files(checkout)
+
+
 def test_worktrees_do_not_share_handles(checkout, tmp_path):
     other = tmp_path / "other"
     shutil.copytree(checkout, other)

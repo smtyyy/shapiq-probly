@@ -47,7 +47,14 @@ SUFFIXES = frozenset(
         ".txt",
     ]
 )
-EXCLUDED = frozenset({"data", "outputs", "models", "results", "node_modules", "__pycache__"})
+_ARTIFACTS = frozenset({"data", "outputs", "models", "results"})
+
+
+def excluded(path: Path) -> bool:
+    """Ignore caches everywhere while retaining packages such as src/probly/models."""
+    if any(part.startswith(".") or part in {"node_modules", "__pycache__"} for part in path.parts):
+        return True
+    return path.parts[0] != "src" and bool(_ARTIFACTS.intersection(path.parts))
 
 
 def _git(root: Path, *args: str) -> bytes:
@@ -95,9 +102,7 @@ def _allowed(path: Path) -> bool:
         return True
     if not any(path.is_relative_to(folder) for folder in FOLDERS):
         return False
-    if any(part.startswith(".") for part in path.parts):
-        return False
-    if path.parts[0] != "src" and EXCLUDED.intersection(path.parts):
+    if excluded(path):
         return False
     if path.name in {"data.js", "figures-data.js", "sg_execution_times.rst", "_version.py"}:
         return False

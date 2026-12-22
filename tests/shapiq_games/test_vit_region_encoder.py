@@ -1,0 +1,267 @@
+"""Offline checks for ViT features shared by full images and region coalitions."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
+
+import numpy as np
+import pytest
+
+from shapiq import get_explicit_subsets
+from shapiq_games.probly import ImageProblyGame, ProblyPredictor
+from shapiq_games.vision import ViTRegionEncoder
+from shapiq_games.vision._fill import fill_image, filled_images
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from transformers import ViTImageProcessor, ViTModel
+
+
+_IMAGE = np.random.default_rng(42).integers(0, 256, (21, 28, 3), dtype=np.uint8)
+
+
+@pytest.fixture
+def tiny_vit() -> tuple[ViTModel, ViTImageProcessor]:
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    config = transformers.ViTConfig(
+        image_size=(24, 32),
+        patch_size=(4, 8),
+        hidden_size=12,
+        num_hidden_layers=1,
+        num_attention_heads=3,
+        intermediate_size=24,
+    )
+    processor = transformers.ViTImageProcessor(size={"height": 24, "width": 32})
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(7)
+        model = transformers.ViTModel(config, add_pooling_layer=False, use_mask_token=True)
+    return model, processor
+
+
+def test_frozen_whole_image_encoding_uses_the_native_cls_features(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    torch = pytest.importorskip("torch")
+    model, processor = tiny_vit
+    model.double().train()
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    images = [_IMAGE, np.flip(_IMAGE, axis=1).copy(), _IMAGE[:3]]
+
+    assert not model.training
+    assert all(
+        not parameter.requires_grad and parameter.dtype == torch.float32
+        for parameter in model.parameters()
+    )
+    pixels = processor(images, input_data_format="channels_last", return_tensors="pt")
+    with torch.inference_mode():
+        expected = model(**pixels).last_hidden_state[:, 0].numpy()
+    actual = encoder.encode_images(images)
+    assert actual.dtype == np.float32
+    np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(
+        encoder.encode_images(images[1:]), expected[1:], rtol=1e-6, atol=1e-6
+    )
+    with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+        np.testing.assert_array_equal(encoder.encode_images(images), actual)
+    assert encoder.encode_images([]).shape == (0, expected.shape[1])
+
+
+@pytest.mark.parametrize("mode", ["blur", "mask", "remove"])
+def test_bound_coalitions_match_native_model_calls(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor], mode: Literal["blur", "mask", "remove"]
+) -> None:
+    torch = pytest.importorskip("torch")
+    model, processor = tiny_vit
+    with torch.no_grad():
+        model.embeddings.mask_token.copy_(torch.linspace(-1, 1, model.config.hidden_size))
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    grid = (4, 3)
+    if mode == "blur":
+        bound = encoder.bind(_IMAGE, grid=grid, fill="blur")
+    else:
+        bound = encoder.bind(_IMAGE, grid=grid, mask_strategy=mode)
+
+    # A 6x4 token grid split into 4x3 players, expanded to 24x32 canonical pixels.
+    player_rows = np.repeat(np.arange(4), [8, 8, 4, 4])
+    player_cols = np.repeat(np.arange(3), [16, 8, 8])
+    np.testing.assert_array_equal(bound.regions, 3 * player_rows[:, None] + player_cols[None])
+    assert bound.image.shape == (24, 32, 3)
+    assert bound.image.dtype == np.uint8
+    assert not bound.image.flags.writeable
+    assert not bound.regions.flags.writeable
+    assert bound.n_players == 12
+
+    full = np.ones(bound.n_players, dtype=bool)
+    partial = np.arange(bound.n_players) % 3 == 2
+    coalitions = np.stack([np.zeros_like(full), partial, full])
+    pixels = processor(
+        bound.image, do_resize=False, input_data_format="channels_last", return_tensors="pt"
+    )["pixel_values"]
+    token_to_player = bound.regions[::4, ::8].ravel()
+    with torch.inference_mode():
+        if mode == "blur":
+            images = filled_images(
+                bound.image, bound.regions, fill_image(bound.image, "blur"), coalitions
+            )
+            inputs = processor(
+                list(images),
+                do_resize=False,
+                input_data_format="channels_last",
+                return_tensors="pt",
+            )
+            expected = model(**inputs).last_hidden_state[:, 0].numpy()
+        elif mode == "mask":
+            absent_patches = torch.from_numpy(~coalitions[:, token_to_player])
+            learned = (
+                model(pixels.repeat(len(coalitions), 1, 1, 1), bool_masked_pos=absent_patches)
+                .last_hidden_state[:, 0]
+                .numpy()
+            )
+            embedded = model.embeddings(pixels).repeat(len(coalitions), 1, 1)
+            for row, absent in enumerate(absent_patches):
+                embedded[row, 1:][absent] = model.embeddings.position_embeddings[0, 1:][absent]
+            expected = model.layernorm(model.encoder(embedded).last_hidden_state)[:, 0].numpy()
+            assert not np.allclose(expected[1], learned[1])
+        else:
+            embedded = model.embeddings(pixels)
+            rows = []
+            for coalition in coalitions:
+                present = np.hstack([True, coalition[token_to_player]])
+                encoded = model.encoder(embedded[:, present]).last_hidden_state
+                rows.append(model.layernorm(encoded)[:, 0].numpy())
+            expected = np.concatenate(rows)
+
+    actual = bound(coalitions)
+    assert actual.dtype == np.float32
+    assert np.isfinite(actual).all()
+    np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(actual[-1:], encoder.encode_images(_IMAGE[None]), atol=1e-6)
+    np.testing.assert_allclose(bound(coalitions[::-1])[::-1], actual, atol=1e-6)
+    np.testing.assert_allclose(bound(partial)[0], actual[1], atol=1e-6)
+    with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+        np.testing.assert_array_equal(bound(coalitions), actual)
+    assert bound(np.empty((0, bound.n_players), dtype=bool)).shape == (0, actual.shape[1])
+
+
+@pytest.mark.parametrize("mode", ["fill", "mask", "remove"])
+@pytest.mark.parametrize("cache_size", [0, 16])
+def test_image_game_encodes_only_unique_misses_in_bounded_batches(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+    mode: Literal["fill", "mask", "remove"],
+    cache_size: int,
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    if mode == "fill":
+        replacement = np.full((24, 32, 3), 91, dtype=np.uint8)
+        bound = encoder.bind(_IMAGE, grid=(2, 2), fill=replacement)
+        replacement[:] = 0
+        assert bound.fill is not None and not bound.fill.flags.writeable
+    else:
+        bound = encoder.bind(_IMAGE, grid=(2, 2), mask_strategy=mode)
+    head_batches = []
+
+    def head(features: np.ndarray) -> np.ndarray:
+        head_batches.append(features.shape)
+        return features[:, 0]
+
+    predictor = ProblyPredictor(
+        head, output="score", quantifier=lambda scores: {"score": scores, "twice": 2 * scores}
+    )
+    game = ImageProblyGame.from_features(bound, predictor, normalize=False, cache_size=cache_size)
+    view = game.for_output("twice")
+    assert view.mask_strategy == (None if mode == "fill" else mode)
+    np.testing.assert_array_equal(view.image, bound.image)
+    np.testing.assert_array_equal(view.regions, bound.regions)
+    np.testing.assert_array_equal(view.masked_image([0, 0, 0, 0]), 91 if mode == "fill" else 128)
+
+    pairs = get_explicit_subsets(4, [2])
+    query = pairs[[5, 0, 1, 2, 5, 4, 3, 0]]
+    expected = bound(query)[:, 0]
+    head_batches.clear()
+    encoder_batches = []
+
+    def record_batch(_module, inputs) -> None:
+        encoder_batches.append(tuple(inputs[0].shape[:2]))
+
+    tokens = 13 if mode == "remove" else 25  # Two of four regions retain 12 of 24 patches.
+    with model.encoder.register_forward_pre_hook(record_batch):
+        np.testing.assert_array_equal(game(query), expected)
+        assert encoder_batches == [(3, tokens)] * 2
+        assert head_batches == [(1, model.config.hidden_size)] * 6
+        np.testing.assert_array_equal(view(query[::-1]), 2 * expected[::-1])
+        assert len(encoder_batches) == (2 if cache_size else 4)
+        view.clear_cache()
+        encoder_batches.clear()
+        np.testing.assert_array_equal(game(query[:3]), expected[:3])
+        np.testing.assert_array_equal(game(query), expected)
+        assert len(encoder_batches) == (2 if cache_size else 3)
+
+
+def test_bound_game_rejects_unbound_encoder_and_invalid_predictors(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor)
+    with pytest.raises(TypeError, match=r"ViTRegionEncoder\.bind"):
+        ImageProblyGame.from_features(encoder, ProblyPredictor(np.asarray))
+    with pytest.raises(TypeError, match="ProblyPredictor"):
+        ImageProblyGame.from_features(encoder.bind(_IMAGE), np.asarray)
+
+
+def test_token_removal_batches_by_visible_patch_count_on_uneven_grids(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    bound = encoder.bind(_IMAGE, grid=(4, 2), mask_strategy="remove")
+    predictor = ProblyPredictor(
+        lambda rows: rows[:, 0], output="score", quantifier=lambda scores: {"score": scores}
+    )
+    game = ImageProblyGame.from_features(bound, predictor, normalize=False)
+    # Each coalition shows one region, alternating between four and two native patches.
+    masks = np.eye(8, dtype=bool)[[0, 4, 1, 5, 2, 6]]
+    expected = bound(masks)[:, 0]
+    sequence_lengths = []
+
+    def record_length(_module, inputs) -> None:
+        sequence_lengths.append(inputs[0].shape[1])
+
+    with model.encoder.register_forward_pre_hook(record_length):
+        np.testing.assert_array_equal(game(masks), expected)
+    assert sorted(sequence_lengths) == [3, 5]
+
+
+def test_bind_validates_removal_grid_and_coalition_shape(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    model, processor = tiny_vit
+    with pytest.raises(ValueError, match="positive integer"):
+        ViTRegionEncoder(model, processor, batch_size=0)
+    encoder = ViTRegionEncoder(model, processor, batch_size=2)
+    with pytest.raises(ValueError, match="not both"):
+        encoder.bind(_IMAGE, mask_strategy="remove", fill="blur")
+    for invalid_grid in ((7, 3), (0, 3), (False, 3), (3,), (3, 3, 2)):
+        with pytest.raises(ValueError, match="grid"):
+            encoder.bind(_IMAGE, grid=invalid_grid)
+    with pytest.raises(ValueError, match="four dimensions"):
+        encoder.encode_images(_IMAGE)
+    bound = encoder.bind(_IMAGE)
+    for bad_masks in (True, np.ones(8, dtype=bool), np.ones((1, 9, 1), dtype=bool)):
+        with pytest.raises(ValueError, match="9 columns"):
+            bound(bad_masks)
+
+
+def test_loads_a_local_checkpoint_without_a_download(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor], tmp_path: Path
+) -> None:
+    model, processor = tiny_vit
+    model.save_pretrained(tmp_path)
+    processor.save_pretrained(tmp_path)
+    original = ViTRegionEncoder(model, processor, batch_size=1)
+    loaded = ViTRegionEncoder.from_pretrained(str(tmp_path), batch_size=1)
+    np.testing.assert_array_equal(
+        loaded.encode_images(_IMAGE[None]), original.encode_images(_IMAGE[None])
+    )

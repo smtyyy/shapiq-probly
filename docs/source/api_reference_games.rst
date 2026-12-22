@@ -135,10 +135,10 @@ The optional ``probly`` extra connects probly representations to scalar games. S
   construction and input preparation are the caller's responsibility.
 * :class:`ProblyGame` evaluates boolean coalitions. Supply ``preprocess`` when the representer needs
   model inputs derived from the coalitions.
-* :class:`ImageProblyGame` uses the image regions as players. It replaces absent regions with a
-  fixed fill and passes masked RGB image batches to the predictor. The caller supplies the image,
-  region labels, fill choice, and model preprocessing. See :ref:`probly-image-example` for a
-  runnable example.
+* :class:`ImageProblyGame` uses the image regions as players. Its constructor supplies RGB
+  images with a fixed fill for absent regions, as in the :ref:`digit example
+  <probly-image-example>`. With ``ImageProblyGame.from_features``, a vision transformer
+  handles missing regions and supplies class-token features to the predictor instead.
 
 The built-in quantifier makes these outputs available.
 
@@ -174,13 +174,29 @@ probly revision does not apply weights consistently to the entropy components.
 
 Use ``for_output(name)`` to get a scalar game view compatible with the existing exact computers
 and approximators. Each view has its own empty-coalition baseline. The default ``normalize=True``
-subtracts that baseline from the named output. Use ``normalize=False`` for raw scores. In an
-image game, the empty coalition replaces every region with the fill.
+subtracts that baseline from the named output. Use ``normalize=False`` for raw scores.
+The image baseline depends on the selected pixel or token intervention.
 
 Both games use a bounded in-memory cache that shares scalar outputs across views of the same
 game. Set ``cache_size=0`` to disable this memoization. Callers can cache model inputs or extracted
 features separately in their preprocessing. For example, an experiment can load saved feature
 vectors using a coalition as the lookup key for ``ProblyGame``.
+
+For vision transformers, bind an image and a patch-aligned grid with
+:class:`vision.ViTRegionEncoder`. Supply the bound :class:`vision.ViTRegionFeatures` and a
+predictor for the classification heads as in the :ref:`offline ViT example <probly-vit-example>`.
+
+.. code-block:: python
+
+   bound = encoder.bind(image, grid=(3, 3), mask_strategy="remove")
+   game = ImageProblyGame.from_features(bound, predictor, normalize=False)
+   benchmark = Benchmark(game.for_output("epistemic"))
+
+Each call encodes distinct uncached masks in bounded batches. The predictor receives one
+float32 class-token vector at a time and may convert it to the heads' tensor format in
+``preprocess``. The bound encoder already handles the intervention. For both token strategies
+``game.masked_image(mask)`` marks absent regions in gray only for display. To compare
+approximators, pass the same scalar view to :class:`~shapiq_benchmark.Benchmark`.
 
 For CPU MC dropout, pass a probly ``Sampler`` and
 ``evaluation_context=torch_cpu_context(model)``. Scalar evaluation uses the same seed for each
@@ -296,10 +312,25 @@ Image and Language Games
    ImageClassifier
    ImageTextSimilarity
    SentimentAnalysis
+   vision.ViTRegionEncoder
+   vision.ViTRegionFeatures
 
 To explain predictions or uncertainty over image regions using a probly representer, see
 :class:`ImageProblyGame` under :ref:`games-probly` and the :ref:`worked image example
 <probly-image-example>`.
+
+:class:`vision.ViTRegionEncoder` exposes the feature stage of a vision transformer. A single
+encoder can bind several images or compare how the same image is partially observed. With
+``fill="blur"`` the encoder processes a filled RGB image. With ``mask_strategy="mask"`` each
+absent patch contributes only its position embedding, even if the backbone has a learned mask
+token. With ``mask_strategy="remove"``
+the absent patch tokens leave the sequence. Both token modes retain the class token and the
+original embeddings of visible patches. Each strategy yields its own empty-coalition output.
+
+These are ways to evaluate a supplied backbone with missing regions. In ViT-Shapley,
+:cite:t:`Covert.2023` train a surrogate to approximate conditional predictions and learn a separate
+Shapley explainer. The :ref:`offline comparison <probly-vit-example>` shows how to combine the
+available masking strategies with probly and compute exact Shapley values in shapiq.
 
 .. _games-utilities:
 

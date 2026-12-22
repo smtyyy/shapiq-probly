@@ -2,6 +2,8 @@
 
 ## Development
 
+- adds `region_attribution_plot` and `interaction_heatmap_plot` with shared signed color scales, optional region IDs and image overlays. Both plots are available on `InteractionValues`.
+
 ## v1.9.0 (2026-12-03)
 
 ### GraphSHAP-IQ for Graph Neural Networks [#550](https://github.com/mmschlk/shapiq/pull/550)

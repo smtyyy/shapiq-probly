@@ -1,6 +1,10 @@
-"""Adapt probly representations to scalar predictions for cooperative games."""
+"""Scalar cooperative games built from probly prediction representations.
+
+Each view explains either an aggregate measure or one identified member of a sample.
+"""
 
 from ._context import torch_cpu_context
+from ._games import ImageProblyGame, ProblyGame
 from ._predictor import ProblyPredictor
 
-__all__ = ["ProblyPredictor", "torch_cpu_context"]
+__all__ = ["ImageProblyGame", "ProblyGame", "ProblyPredictor", "torch_cpu_context"]

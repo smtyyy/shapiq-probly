@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from shapiq_games import ProblyPredictor, torch_cpu_context
+from shapiq_games import ProblyGame, ProblyPredictor, torch_cpu_context
 from shapiq_games.probly import _context
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ from probly.representer import Sampler  # noqa: E402
 from probly.transformation import cast  # noqa: E402
 
 
-def _model_and_predictor(seed=17):
+def _model_and_predictor(seed=17, *, member_ids=None):
     with torch.random.fork_rng(devices=[]):
         torch.set_rng_state(torch.Generator(device="cpu").manual_seed(1).get_state())
         model = torch.nn.Sequential(
@@ -38,6 +38,8 @@ def _model_and_predictor(seed=17):
     predictor = ProblyPredictor(
         sampler,
         output="epistemic",
+        class_index=0,
+        member_ids=member_ids,
         preprocess=lambda x: torch.as_tensor(x, dtype=torch.float32),
         evaluation_context=torch_cpu_context(model),
         random_state=seed,
@@ -60,6 +62,17 @@ def test_mc_dropout_uses_fixed_draws_across_batches_order_and_fresh_models():
     np.testing.assert_array_equal(fresh(x[permutation])[np.argsort(permutation)], expected)
     np.testing.assert_array_equal(predictor(x), expected)
     assert np.any(expected > 0)
+
+
+def test_mc_dropout_game_scores_survive_cache_changes():
+    _, predictor = _model_and_predictor()
+    _, fresh = _model_and_predictor()
+    coalitions = _coalitions()
+    game = ProblyGame(3, predictor, cache_size=1)
+    values = game(coalitions)
+    game.clear_cache()
+    np.testing.assert_array_equal(game(coalitions[::-1])[::-1], values)
+    np.testing.assert_array_equal(ProblyGame(3, fresh, cache_size=0)(coalitions), values)
 
 
 def test_mc_dropout_seed_changes_finite_sample_without_changing_model():
@@ -168,3 +181,26 @@ def test_torch_context_keeps_rng_isolated_across_models_and_threads(
     torch.testing.assert_close(second, torch.rand(3, generator=torch.Generator().manual_seed(19)))
     torch.testing.assert_close(torch.get_rng_state(), cpu_rng, rtol=0, atol=0)
     assert first_model.training and second_model.training
+
+
+def test_each_dropout_draw_survives_reordering_duplicates_and_cache_changes():
+    ids = tuple(f"draw-{index}" for index in range(12))
+    _, predictor = _model_and_predictor(member_ids=ids)
+    rows = _coalitions()
+    game = ProblyGame(3, predictor, normalize=False, cache_size=8)
+    expected = predictor.evaluate_outputs(rows)
+    order = np.array([3, 5, 0, 3, 6, 2, 1, 7, 4])
+    for measure in ("entropy", "probability"):
+        individual = []
+        for member in ids:
+            view = game.for_output(measure, member=member)
+            key = predictor.output_key(measure, member=member)
+            values = np.concatenate([view(rows[order[:3]]), view(rows[order[3:]])])
+            np.testing.assert_array_equal(values, expected[key][order])
+            individual.append(values)
+        aggregate = "aleatoric" if measure == "entropy" else "probability"
+        np.testing.assert_allclose(
+            np.mean(individual, axis=0), expected[aggregate][order], atol=1e-6
+        )
+        game.clear_cache()
+    assert np.ptp(individual, axis=0).max() > 0

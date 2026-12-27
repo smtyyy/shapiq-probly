@@ -1,0 +1,68 @@
+# Background colour and predictive uncertainty
+
+The fixed predictions in `../assets/data.js` were computed on the two synthetic portraits.
+
+## Check the stored results
+
+From the repository root, with NumPy installed, run
+
+```sh
+python docs/source/demos/probly/compute/verify.py
+```
+
+The check binds the two image digests, the target, training conditions, input order
+and head order to the reference fit. Each per-condition digest covers the five
+rows of four dog probabilities rounded to eight decimals. The numerical checks
+use the original precision. They recompute the binary entropies, both Shapley
+values and the mixed difference from the predictions alone. A deliberate new fit
+requires reviewing the ordered probabilities, the control results and
+the reference fingerprints together.
+
+## Reproduce the models
+
+1. Install the project's locked dependencies with `uv sync --locked --all-extras --group docs`.
+   The reference run used Python 3.12 and the development revision of probly in
+   `pyproject.toml`. Use the same environment for a numerical comparison.
+2. Extract [Oxford-IIIT Pet](https://www.robots.ox.ac.uk/~vgg/data/pets/) into
+   a directory with `images/`, `annotations/trimaps/`, `annotations/trainval.txt`
+   and `annotations/test.txt`.
+3. Download the [ViT-B/32 checkpoint](https://huggingface.co/google/vit-base-patch32-384/tree/d285164d04ed60526ea1b462ba8cc7afbe53a31b)
+   with its configuration, processor configuration and safetensors weights.
+4. Set `PETS` and `MODEL` to those directories. To keep the reviewed data intact,
+   first write the candidate outside the source tree.
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+uv run --no-sync python docs/source/demos/probly/compute/compute.py \
+    --pets "$PETS" --model "$MODEL" --output /tmp/colour-candidate.js
+```
+
+Omit `--output` to replace the asset after review. The feature extractor discards
+the pretrained classification head. Its unused weights may appear in the model
+loading report. The fitted coefficients and rounding can vary across platforms.
+
+## Design
+
+The official lists and NumPy seed 42 determine the images. We draw 100 training
+images per class, reserve 40 test images per class used previously for exploration
+and draw 50 further test images per class for the paired control. Only background
+pixels (trimap label 2) change. The two illustrative WebP portraits are synthetic,
+with transparency. They are composited onto yellow (`#eeab2f`) and blue
+(`#2588dd`) before encoding. Neither is used in training or the paired control.
+
+Each disjoint group contains 20 cats and 20 dogs. In each class the first 10, 18
+or 20 follow the training pattern and the rest use the opposite colour.
+The frozen backbone is shared. Each head fits logistic regression on 40 examples.
+The same probly representer supplies each head's class distribution for the
+portrait game and for the paired controls. Both classify an image as a dog when
+the mean dog probability is at least 0.5.
+The exploratory comparison included the final class token and mean patch vectors
+from blocks 6, 9 and 12. Block 9 was deliberately selected for a visible colour
+effect. The final class token at 100% is a sensitivity check. The script prints
+correct counts in the two colour assignments, class changes and common errors
+for the reversed assignment.
+
+The portrait bit is the high bit, the background bit the low bit. Each game
+uses cat on yellow, cat on blue, dog on yellow and dog on blue in that order.
+The head IDs follow the fixed training groups. The class order is cat, dog.
+Keep probabilities on the 0–1 scale for differences and use nats for entropies.

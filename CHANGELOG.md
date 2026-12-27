@@ -5,7 +5,7 @@
 ### New Features
 
 - Adds optional `probly` and `probly-torch` extras. `shapiq_games.probly` turns prediction
-  representations into scalar outputs.
+  representations into scalar games.
 
 ## v1.9.0 (2026-12-03)
 

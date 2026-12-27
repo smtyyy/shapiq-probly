@@ -123,12 +123,22 @@ Explaining Uncertainty with probly
 
 Install the :ref:`optional extras <install-probly>` for your model.
 
-The `probly representer <https://pwhofman.github.io/probly/latest/getting_started.html>`_
-returns a distribution, a sample or another representation.
-:class:`probly.ProblyPredictor` uses probly's entropy decomposition or your own measures.
-The class probability refers to one fixed class. The entropies describe the entire
-distribution over classes. Pass the predictor to :class:`TabularLocalExplanation`
-to explain a scalar output with standard imputation.
+A coalition follows the same path for each measure.
+
+#. A game constructs inputs from the selected players. Pass a predictor directly to
+   :class:`TabularLocalExplanation` for standard imputation, use :class:`probly.ImageProblyGame`
+   for image regions, or supply your own coalition mapping to :class:`probly.ProblyGame`.
+#. The `probly representer <https://pwhofman.github.io/probly/latest/getting_started.html>`_
+   returns a distribution, a sample or another representation. Keep the same class order,
+   target and member identities throughout the game.
+#. :class:`probly.ProblyPredictor` uses probly's entropy decomposition or your own measures.
+   The class probability refers to one fixed class. The entropies describe the entire
+   distribution over classes, even when a target class is set. Each game view
+   supplies **one scalar per coalition** to the usual exact computer, approximators or
+   benchmark. Use ``normalize=False`` to keep the empty coalition's actual value.
+   Output views share a bounded cache of scalar results. Keep the model and preprocessing fixed.
+   After a change, construct a new predictor and game so that cached outputs, precomputed
+   tables and baselines stay consistent.
 
 .. list-table::
    :header-rows: 1
@@ -158,6 +168,8 @@ for the representation and quantification steps. A custom measure need not be ad
    :nosignatures:
 
    probly.ProblyPredictor
+   probly.ProblyGame
+   probly.ImageProblyGame
 
 .. _games-valuation:
 

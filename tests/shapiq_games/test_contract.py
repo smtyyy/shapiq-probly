@@ -20,6 +20,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 import shapiq_games as sg
 from shapiq.imputer import GaussianImputer
+from shapiq_games.probly import ImageProblyGame, ProblyGame, ProblyPredictor
 from tests.shapiq_games.helpers import (
     FakeSentimentPipeline,
     graph_game,
@@ -76,6 +77,36 @@ def _gaussian_game(model: object) -> Game:
 def _image_game() -> Game:
     image = np.random.default_rng(0).integers(0, 255, (48, 48, 3), dtype=np.uint8)
     return sg.ImageClassifier(image, model=mean_brightness_classifier, n_superpixels=6)
+
+
+def _probly_representation(x: np.ndarray) -> object:
+    from probly.representation.distribution import create_categorical_distribution
+    from probly.representation.sample import create_sample
+
+    x = np.asarray(x, dtype=float)
+    probability = 0.15 + 0.1 * x[:, 0] + 0.05 * x[:, 1]
+    return create_sample(
+        [
+            create_categorical_distribution(np.column_stack([probability, 1 - probability])),
+            create_categorical_distribution(np.column_stack([1 - probability, probability])),
+        ],
+        sample_axis=0,
+    )
+
+
+def _probly_game(*, normalize: bool = True) -> Game:
+    predictor = ProblyPredictor(_probly_representation, output="epistemic")
+    return ProblyGame(3, predictor, normalize=normalize)
+
+
+def _probly_image_game() -> Game:
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    predictor = ProblyPredictor(
+        _probly_representation,
+        output="epistemic",
+        preprocess=lambda images: images.mean(axis=(1, 2)) / 255,
+    )
+    return ImageProblyGame(image, predictor, regions=np.array([[0, 0], [1, 2]]), fill="black")
 
 
 # name -> (factory, centered: whether v(empty) == 0); every game is built from objects
@@ -215,10 +246,19 @@ GAMES: dict[str, tuple[Callable[[], Game], bool]] = {
         True,
     ),
     "image_callable": (_image_game, True),
+    "probly": (_probly_game, True),
+    "probly_raw": (lambda: _probly_game(normalize=False), False),
+    "probly_image": (_probly_image_game, True),
     "graph": (graph_game, True),
 }
-# games with an optional dependency (superpixels, graph neural networks)
-_NEEDS = {"image_callable": "skimage", "graph": "torch_geometric"}
+# games with optional dependencies
+_NEEDS = {
+    "image_callable": "skimage",
+    "graph": "torch_geometric",
+    "probly": "probly",
+    "probly_raw": "probly",
+    "probly_image": "probly",
+}
 
 
 def _game_param(name: str) -> object:

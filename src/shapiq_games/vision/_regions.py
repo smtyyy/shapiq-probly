@@ -44,6 +44,9 @@ def check_regions(regions: np.ndarray, image: np.ndarray) -> np.ndarray:
         ValueError: If the regions do not have the image's shape, or do not use every label
             ``0, ..., n - 1``.
     """
+    if np.ma.is_masked(regions):
+        msg = "regions must assign every pixel or patch to a player."
+        raise ValueError(msg)
     regions = np.asarray(regions)
     if regions.shape != image.shape[:2]:
         msg = f"regions must have the image's shape {image.shape[:2]}, got {regions.shape}."

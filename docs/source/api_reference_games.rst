@@ -168,7 +168,11 @@ A coalition follows the same path for each measure.
 See the `probly guide <https://pwhofman.github.io/probly/latest/guide/core_pillars.html>`_
 for the representation and quantification steps. A custom measure need not be additive.
 
-For CPU dropout, use a probly sampler
+**How stable is the explanation?** Compute a separate game for each fixed model or draw.
+Use :func:`~shapiq.probly.summarize_explanations` on comparable results.
+Variation of a member's Shapley value differs from the Shapley value
+of model disagreement. Keep the imputer fixed and use exact computation where feasible
+to separate model variation from approximation noise. For CPU dropout, use a probly sampler
 with :func:`probly.torch_cpu_context`. Resetting the seed only aligns draws if the sequence
 and shapes of random operations stay the same, for example on a fixed-width head.
 

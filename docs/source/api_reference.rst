@@ -136,6 +136,8 @@ Where to Start
        :class:`~shapiq.imputer.MarginalImputer`
    * - explain a prediction or its uncertainty
      - :ref:`games-probly`
+   * - compare explanations across models or draws
+     - :func:`~shapiq.probly.summarize_explanations`
    * - explain TabPFN
      - :class:`~shapiq.explainer.TabPFNExplainer`
    * - compute every index of a small game exactly
@@ -166,6 +168,7 @@ Modules
    shapiq.imputer
    shapiq.game_theory
    shapiq.plot
+   shapiq.probly
    shapiq.utils
    shapiq.tree
    shapiq.graph

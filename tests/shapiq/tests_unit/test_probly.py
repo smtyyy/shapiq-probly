@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
 from shapiq import ExactComputer, InteractionValues
+from shapiq.plot import member_plot
 from shapiq.probly import summarize_explanations
 
 pytest.importorskip("probly")
@@ -69,7 +71,7 @@ def test_missing_terms_are_never_replaced_by_zero():
         )
 
 
-def test_changes_to_input_or_returned_values_do_not_change_summary():
+def test_changes_to_input_or_returned_values_do_not_change_summary_or_plot():
     first = _explanation({(0,): 1.0, (1,): 0.0})
     second = _explanation({(0,): 3.0, (1,): 2.0})
     result = summarize_explanations({"a": first, "b": second})
@@ -81,6 +83,13 @@ def test_changes_to_input_or_returned_values_do_not_change_summary():
     assert result.members["a"].dict_values == {(0,): 1.0, (1,): 0.0}
     assert result.mean[(0,)] == 2.0
     assert result.std[(0,)] == 1.0
+    fig, ax = plt.subplots()
+    try:
+        member_plot(result, ax=ax)
+        positions = [artist.get_offsets()[:, 0] for artist in ax.collections]
+        np.testing.assert_array_equal(positions, [[1.0, 0.0], [3.0, 2.0], [2.0, 1.0]])
+    finally:
+        plt.close(fig)
 
 
 @pytest.mark.parametrize("invalid", [True, np.bool_(1), 1.0])
@@ -125,3 +134,44 @@ def test_invalid_player_tuples_cannot_silently_become_zero(term):
     )
     with pytest.raises(ValueError, match="Invalid interaction"):
         summarize_explanations({"a": explanation})
+
+
+def test_member_plot_matches_ids_and_shows_signed_scores_and_population_spread():
+    singles = summarize_explanations(
+        {
+            "a": _explanation({(0,): 0.3}),
+            "b": _explanation({(0,): -0.3}),
+        }
+    )
+    pairs = summarize_explanations(
+        {
+            key: InteractionValues(
+                {(0, 1): value}, index="k-SII", n_players=2, min_order=1, max_order=2
+            )
+            for key, value in (("b", 0.6), ("a", -0.6))
+        }
+    )
+    fig, ax = plt.subplots()
+    try:
+        assert member_plot(singles, pairs=pairs, ax=ax) is ax
+        for collection, expected in zip(
+            ax.collections, ([0.3, -0.6], [-0.3, 0.6], [0, 0]), strict=True
+        ):
+            np.testing.assert_allclose(collection.get_offsets()[:, 0], expected)
+        assert [label.get_text().split()[-1] for label in ax.get_yticklabels()] == ["0.3", "0.6"]
+    finally:
+        plt.close(fig)
+    with pytest.raises(ValueError, match="second-order"):
+        member_plot(singles, pairs=singles)
+    with pytest.raises(ValueError, match="distinct"):
+        member_plot(singles, terms=[(1,)])
+    with pytest.raises(ValueError, match="same members"):
+        member_plot(summarize_explanations({"a": singles.members["a"]}), pairs=pairs)
+    switched = summarize_explanations(
+        {
+            "a": _explanation({(0,): 0.3}, baseline=1),
+            "b": _explanation({(0,): -0.3}),
+        }
+    )
+    with pytest.raises(ValueError, match="baselines"):
+        member_plot(switched, pairs=pairs)

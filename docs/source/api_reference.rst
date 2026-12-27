@@ -137,7 +137,7 @@ Where to Start
    * - explain a prediction or its uncertainty
      - :ref:`games-probly`
    * - compare explanations across models or draws
-     - :func:`~shapiq.probly.summarize_explanations`
+     - :func:`~shapiq.probly.summarize_explanations` and :func:`~shapiq.plot.member_plot`
    * - explain TabPFN
      - :class:`~shapiq.explainer.TabPFNExplainer`
    * - compute every index of a small game exactly

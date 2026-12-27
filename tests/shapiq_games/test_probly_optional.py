@@ -23,11 +23,14 @@ def test_public_imports_do_not_require_probly_torch_or_jax():
         sys.meta_path.insert(0, MissingOptionalPackages())
         import numpy as np
         import shapiq
+        from shapiq.plot import member_plot
         from shapiq.probly import summarize_explanations
         assert 'shapiq_games' not in sys.modules
         explanation = shapiq.InteractionValues(
             {(0,): 1.0}, index="SV", n_players=1, min_order=1, max_order=1,
         )
+        ax = member_plot({"a": explanation, "b": explanation})
+        assert len(ax.collections) == 3
         try:
             summarize_explanations({"a": explanation})
         except ImportError as error:

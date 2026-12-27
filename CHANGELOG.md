@@ -7,6 +7,7 @@
 - Adds optional `probly` and `probly-torch` extras. `shapiq_games.probly` turns prediction
   representations into scalar games. `shapiq.probly` compares explanations across fixed models
   or draws.
+- Adds `ViTRegionEncoder` for games on groups of vision transformer patches.
 - Adds `member_plot` to compare explanations across members.
 
 ## v1.9.0 (2026-12-03)

@@ -186,6 +186,24 @@ and shapes of random operations stay the same, for example on a fixed-width head
    probly.ImageProblyGame
    probly.torch_cpu_context
 
+.. _probly-vit:
+
+Grouping ViT patches
+~~~~~~~~~~~~~~~~~~~~~
+
+:class:`vision.ViTRegionEncoder` also works independently of probly.
+Assign every patch to a player on the native token grid, or pass ``grid=(rows, columns)``.
+With ``mask_strategy="remove"``, the encoder retains visible patch positions and the class token.
+A gray preview of removed regions is only a display aid. The empty coalition can be far from
+the training distribution.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   vision.ViTRegionEncoder
+   vision.ViTRegionFeatures
+
 .. _games-valuation:
 
 Valuation and Selection Games

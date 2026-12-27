@@ -93,7 +93,8 @@ or several at once:
      - :ref:`Prediction and uncertainty games <games-probly>` and summaries across models
        (Python 3.12 to 3.14).
    * - ``probly-torch``
-     - Adds PyTorch for reproducible CPU sampling.
+     - Adds PyTorch for reproducible CPU sampling. Add ``games`` for the
+       :ref:`vision transformer encoder <probly-vit>`.
    * - ``benchmark``
      - The datasets and models of :mod:`shapiq_benchmark` (OpenML, UCI, XGBoost, LightGBM,
        CatBoost, Optuna); includes ``games``.
@@ -110,7 +111,8 @@ Trying probly from a checkout
 
 The :ref:`probly integration <games-probly>` requires a checkout that includes the
 ``probly`` extra. From its root, with Python 3.12 to 3.14, run
-``pip install ".[probly]"``.
+``pip install ".[probly]"`` for the two gallery examples or
+``pip install ".[games,probly]"`` for the vision transformer example.
 
 
 Development Setup

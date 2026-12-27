@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from shapiq import get_explicit_subsets
+from shapiq_games.probly import ImageProblyGame, ProblyPredictor
 from shapiq_games.vision import ViTRegionEncoder
 from shapiq_games.vision._fill import fill_image, filled_images
 
@@ -142,6 +143,95 @@ def test_bound_coalitions_match_native_model_calls(
     with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
         np.testing.assert_array_equal(bound(coalitions), actual)
     assert bound(np.empty((0, bound.n_players), dtype=bool)).shape == (0, actual.shape[1])
+
+
+@pytest.mark.parametrize("mode", ["fill", "mask", "remove"])
+@pytest.mark.parametrize("cache_size", [0, 16])
+def test_image_game_encodes_only_unique_misses_in_bounded_batches(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+    mode: Literal["fill", "mask", "remove"],
+    cache_size: int,
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    if mode == "fill":
+        replacement = np.full((24, 32, 3), 91, dtype=np.uint8)
+        bound = encoder.bind(_IMAGE, grid=(2, 2), fill=replacement)
+        replacement[:] = 0
+        assert bound.fill is not None and not bound.fill.flags.writeable
+    else:
+        bound = encoder.bind(_IMAGE, grid=(2, 2), mask_strategy=mode)
+    head_batches = []
+
+    def head(features: np.ndarray) -> np.ndarray:
+        head_batches.append(features.shape)
+        return features[:, 0]
+
+    predictor = ProblyPredictor(
+        head, output="score", quantifier=lambda scores: {"score": scores, "twice": 2 * scores}
+    )
+    game = ImageProblyGame.from_features(bound, predictor, normalize=False, cache_size=cache_size)
+    view = game.for_output("twice")
+    assert view.mask_strategy == (None if mode == "fill" else mode)
+    np.testing.assert_array_equal(view.image, bound.image)
+    np.testing.assert_array_equal(view.regions, bound.regions)
+    np.testing.assert_array_equal(view.masked_image([0, 0, 0, 0]), 91 if mode == "fill" else 128)
+
+    pairs = get_explicit_subsets(4, [2])
+    query = pairs[[5, 0, 1, 2, 5, 4, 3, 0]]
+    expected = bound(query)[:, 0]
+    head_batches.clear()
+    encoder_batches = []
+
+    def record_batch(_module, inputs) -> None:
+        encoder_batches.append(tuple(inputs[0].shape[:2]))
+
+    tokens = 13 if mode == "remove" else 25  # Two of four regions retain 12 of 24 patches.
+    with model.encoder.register_forward_pre_hook(record_batch):
+        np.testing.assert_array_equal(game(query), expected)
+        assert encoder_batches == [(3, tokens)] * 2
+        assert head_batches == [(1, model.config.hidden_size)] * 6
+        np.testing.assert_array_equal(view(query[::-1]), 2 * expected[::-1])
+        assert len(encoder_batches) == (2 if cache_size else 4)
+        view.clear_cache()
+        encoder_batches.clear()
+        np.testing.assert_array_equal(game(query[:3]), expected[:3])
+        np.testing.assert_array_equal(game(query), expected)
+        assert len(encoder_batches) == (2 if cache_size else 3)
+
+
+def test_bound_game_rejects_unbound_encoder_and_invalid_predictors(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor)
+    with pytest.raises(TypeError, match=r"ViTRegionEncoder\.bind"):
+        ImageProblyGame.from_features(encoder, ProblyPredictor(np.asarray))
+    with pytest.raises(TypeError, match="ProblyPredictor"):
+        ImageProblyGame.from_features(encoder.bind(_IMAGE), np.asarray)
+
+
+def test_token_removal_batches_by_visible_patch_count_on_uneven_grids(
+    tiny_vit: tuple[ViTModel, ViTImageProcessor],
+) -> None:
+    model, processor = tiny_vit
+    encoder = ViTRegionEncoder(model, processor, batch_size=3)
+    bound = encoder.bind(_IMAGE, grid=(4, 2), mask_strategy="remove")
+    predictor = ProblyPredictor(
+        lambda rows: rows[:, 0], output="score", quantifier=lambda scores: {"score": scores}
+    )
+    game = ImageProblyGame.from_features(bound, predictor, normalize=False)
+    # Each coalition shows one region, alternating between four and two native patches.
+    masks = np.eye(8, dtype=bool)[[0, 4, 1, 5, 2, 6]]
+    expected = bound(masks)[:, 0]
+    sequence_lengths = []
+
+    def record_length(_module, inputs) -> None:
+        sequence_lengths.append(inputs[0].shape[1])
+
+    with model.encoder.register_forward_pre_hook(record_length):
+        np.testing.assert_array_equal(game(masks), expected)
+    assert sorted(sequence_lengths) == [3, 5]
 
 
 @pytest.mark.parametrize("mode", ["remove", "mask", "blur"])

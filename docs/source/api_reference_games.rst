@@ -197,6 +197,45 @@ With ``mask_strategy="remove"``, the encoder retains visible patch positions and
 A gray preview of removed regions is only a display aid. The empty coalition can be far from
 the training distribution.
 
+This offline example with the ``games`` and ``probly`` extras checks the wiring on a tiny
+random model. For real explanations, fit the heads on the same encoder's ``encode_images``
+features and use the same preprocessing at prediction time.
+
+.. code-block:: python
+
+   import numpy as np
+   import torch
+   from probly.representer import representer
+   from probly.transformation import cast
+   from transformers import ViTConfig, ViTImageProcessor, ViTModel
+
+   from shapiq_games.probly import ImageProblyGame, ProblyPredictor
+   from shapiq_games.vision import ViTRegionEncoder
+
+   config = ViTConfig(
+       image_size=16, patch_size=8, hidden_size=16, num_hidden_layers=1,
+       num_attention_heads=4, intermediate_size=32,
+   )
+   processor = ViTImageProcessor(size={"height": 16, "width": 16})
+   with torch.random.fork_rng(devices=[]):
+       torch.default_generator.manual_seed(7)
+       encoder = ViTRegionEncoder(ViTModel(config, add_pooling_layer=False), processor)
+       heads = [
+           cast(torch.nn.Linear(16, 2).double().eval(), predictor_type="logit_classifier")
+           for _ in range(3)
+       ]
+   image = np.random.default_rng(42).integers(256, size=(16, 16, 3), dtype=np.uint8)
+   regions = np.array([[0, 0], [1, 0]])
+   features = encoder.bind(image, patch_regions=regions, mask_strategy="remove")
+   predictor = ProblyPredictor(
+       representer(heads, sample_axis=0),
+       preprocess=lambda rows: torch.as_tensor(rows, dtype=torch.float64),
+       class_index=1,
+   )
+   game = ImageProblyGame.from_features(features, predictor, normalize=False)
+   scores = game.for_output("epistemic")(np.array([[False, True], [True, True]]))
+   assert scores.shape == (2,) and np.isfinite(scores).all()
+
 .. autosummary::
    :toctree: generated/
    :nosignatures:

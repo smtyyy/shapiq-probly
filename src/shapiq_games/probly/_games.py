@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from copy import copy
 from functools import partial
+from itertools import batched
 from threading import Lock
 from typing import TYPE_CHECKING, Self
 
@@ -16,6 +17,7 @@ from shapiq_games.vision._fill import fill_image, filled_images
 from shapiq_games.vision._preprocess import as_rgb_array
 from shapiq_games.vision._region_game import RegionGame
 from shapiq_games.vision._regions import check_regions
+from shapiq_games.vision._vit_features import ViTRegionFeatures
 
 from ._predictor import ProblyPredictor, _output_name, _select_output
 
@@ -24,7 +26,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from shapiq.typing import CoalitionMatrix, GameValues
-    from shapiq_games.typing import Fill
+    from shapiq_games.typing import Fill, MaskStrategy
 
 
 _COALITION_CACHE_LOCK = Lock()
@@ -75,17 +77,22 @@ class _CoalitionEvaluator:
                     self.cache.move_to_end(key)
                     values[positions] = _select_output(outputs, output)
 
-        for key in missing:
-            row = coalitions[[rows[key][0]]]
-            predictions = self.predictor.evaluate_outputs(self.inputs(row))
-            outputs = {name: float(vector[0]) for name, vector in predictions.items()}
-            values[rows[key]] = _select_output(outputs, output)
-            if self.cache_size:
-                with _COALITION_CACHE_LOCK:
-                    self.cache[key] = outputs
-                    self.cache.move_to_end(key)
-                    if len(self.cache) > self.cache_size:
-                        self.cache.popitem(last=False)
+        if not missing:
+            return values
+        # The encoder groups token sequences by length and batches its own forward passes.
+        batch_size = len(missing) if isinstance(self.inputs, ViTRegionFeatures) else 1
+        for batch in batched(missing, batch_size):
+            unique = coalitions[[rows[key][0] for key in batch]]
+            predictions = self.predictor.evaluate_outputs(self.inputs(unique))
+            for index, key in enumerate(batch):
+                outputs = {name: float(vector[index]) for name, vector in predictions.items()}
+                values[rows[key]] = _select_output(outputs, output)
+                if self.cache_size:
+                    with _COALITION_CACHE_LOCK:
+                        self.cache[key] = outputs
+                        self.cache.move_to_end(key)
+                        if len(self.cache) > self.cache_size:
+                            self.cache.popitem(last=False)
         return values
 
     def clear_cache(self) -> None:
@@ -213,10 +220,15 @@ class ProblyGame(Game):
 class ImageProblyGame(RegionGame):
     """A probly scalar output explained over regions of an RGB image.
 
+    The standard constructor sends filled RGB images to the predictor. Use :meth:`from_features`
+    for a vision transformer that removes regions before computing class-token features.
+    Both paths use the same region plots, scalar output views and normalization.
+
     Attributes:
         predictor: The scalar prediction adapter.
         image: The explained RGB image.
         regions: The player assigned to every pixel.
+        mask_strategy: The token intervention, or ``None`` for pixel replacement.
 
     Examples:
         >>> from shapiq_games.vision import grid_regions
@@ -270,6 +282,7 @@ class ImageProblyGame(RegionGame):
             msg = "The image must have nonempty height and width."
             raise ValueError(msg)
         self.regions = check_regions(regions, self.image)
+        self.mask_strategy: MaskStrategy | None = None
         self._fill = fill_image(self.image, fill).copy()
         # Own immutable snapshots, so caller-side array mutation cannot change cached values.
         self.image.flags.writeable = False
@@ -283,6 +296,60 @@ class ImageProblyGame(RegionGame):
             cache_size=cache_size,
             verbose=verbose,
         )
+
+    @classmethod
+    def from_features(
+        cls,
+        features: ViTRegionFeatures,
+        predictor: ProblyPredictor,
+        *,
+        output: str | None = None,
+        normalize: bool = True,
+        cache_size: int = 4096,
+        verbose: bool = False,
+    ) -> Self:
+        """Explain a predictor on the class tokens of a bound vision transformer.
+
+        Choose pixel fill, zero-content masking or token removal when binding the image.
+        For either token strategy, :meth:`masked_image` displays absent regions in gray
+        only as a visual aid. The encoder receives the original visible patch embeddings.
+        Uncached coalitions are encoded in batches. The predictor still evaluates one
+        feature row at a time, keeping seeded member draws independent of the batch.
+
+        Args:
+            features: An image and its intervention from ``ViTRegionEncoder.bind``.
+            predictor: A head predictor receiving float32 rows of shape ``(1, hidden_size)``.
+                Its optional preprocessing may convert these features to tensors.
+            output: The selected output, or ``None`` to use ``predictor.output``.
+            normalize: Whether to subtract the empty-coalition output.
+            cache_size: Maximum number of scalar coalition records shared by output views.
+                Zero disables caching between calls.
+            verbose: Whether to show progress while evaluating the game.
+
+        Returns:
+            A region game on the encoder's resized image and patch-aligned players.
+
+        Raises:
+            TypeError: If the features or predictor have the wrong type.
+            ValueError: If the cache capacity or selected output is invalid.
+        """
+        if not isinstance(features, ViTRegionFeatures):
+            msg = "features must be bound to an image using ViTRegionEncoder.bind."
+            raise TypeError(msg)
+        self = cls.__new__(cls)
+        self.image = features.image
+        self.regions = features.regions
+        self.mask_strategy = features.mask_strategy
+        self._fill = features.fill
+        self._initialize(
+            predictor,
+            features,
+            output=output,
+            normalize=normalize,
+            cache_size=cache_size,
+            verbose=verbose,
+        )
+        return self
 
     def _initialize(
         self,

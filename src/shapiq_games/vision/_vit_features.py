@@ -227,6 +227,7 @@ class ViTRegionEncoder:
 
         Returns:
             A callable returning class-token features, with the resized image and its regions.
+            Pass it to ``ImageProblyGame.from_features`` to explain a head on these features.
 
         Raises:
             ValueError: If the removal strategies conflict, the processor and model disagree on

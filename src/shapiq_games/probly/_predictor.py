@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, cast
 
@@ -48,16 +48,22 @@ def _output_name(output: object) -> str:
     return output
 
 
+def _member_key(name: str, member: str) -> str:
+    """Namespace the two member-level measures in the existing scalar cache."""
+    return f"{name}[{member}]"
+
+
 def _builtin_outputs(
     representation: object,
     *,
     class_index: int | None,
     base: float | None,
+    member_ids: tuple[str, ...] | None,
 ) -> tuple[dict[str, object], int]:
     """Use probly's categorical entropy decomposition and mean-distribution decider."""
     require("probly", purpose="categorical uncertainty quantification", extra="probly")
     from probly.decider import categorical_from_mean
-    from probly.quantification import decompose
+    from probly.quantification import decompose, entropy
     from probly.representation.distribution import (
         CategoricalDistribution,
         CategoricalDistributionSample,
@@ -103,6 +109,25 @@ def _builtin_outputs(
             msg = f"class_index={class_index} is out of range for {probabilities.shape[1]} classes."
             raise ValueError(msg)
         outputs["probability"] = probabilities[:, class_index]
+    if member_ids is not None:
+        if not isinstance(representation, CategoricalDistributionSample):
+            msg = "member_ids require an unweighted categorical sample."
+            raise ValueError(msg)
+        if representation.sample_size != len(member_ids):
+            msg = f"Expected {len(member_ids)} members, got {representation.sample_size}."
+            raise ValueError(msg)
+        # probly exposes samples with the member axis first, regardless of the storage axis.
+        samples = representation.samples
+        if not isinstance(samples, CategoricalDistribution):
+            msg = "Member views require a stacked sample of categorical distributions."
+            raise TypeError(msg)
+        entropies = _as_numpy(entropy(samples, base=base))
+        for i, member in enumerate(member_ids):
+            outputs[_member_key("entropy", member)] = entropies[i]
+        if class_index is not None:
+            target_probabilities = _as_numpy(samples.probabilities)[..., class_index]
+            for i, member in enumerate(member_ids):
+                outputs[_member_key("probability", member)] = target_probabilities[i]
     return outputs, probabilities.shape[1]
 
 
@@ -140,6 +165,10 @@ class ProblyPredictor:
     games or caches use them. Model sampling, missing-feature imputation, and Shapley approximation
     are separate sources of randomness.
 
+    With member IDs the built-in quantifier also exposes individual probabilities and
+    entropies. The caller must guarantee the same member order for every input. An identical
+    seed alone cannot ensure this for models with input-dependent random draws.
+
     Attributes:
         representer: The supplied representation-producing callable.
         class_index: The fixed class whose probability is exposed, if any.
@@ -170,6 +199,7 @@ class ProblyPredictor:
             | None
         ) = None,
         class_index: int | None = None,
+        member_ids: Sequence[str] | None = None,
         base: float | None = None,
         evaluation_context: Callable[[int], AbstractContextManager[object]] | None = None,
         random_state: int = 0,
@@ -190,6 +220,8 @@ class ProblyPredictor:
                 Custom measures control their own scale and weighting.
             class_index: A nonnegative fixed class index for built-in mean probability output.
                 No class is automatically selected.
+            member_ids: Unique names in the fixed order of the categorical sample. Enables
+                individual probability and entropy outputs with the built-in quantifier.
             base: Entropy base greater than one. The default ``None`` gives nats.
             evaluation_context: Optional factory accepting a seed and returning a fresh context
                 manager around preprocessing, representation construction and quantification.
@@ -226,8 +258,8 @@ class ProblyPredictor:
             msg = "random_state must be a nonnegative integer."
             raise ValueError(msg)
         if quantifier is not None:
-            if base is not None or class_index is not None:
-                msg = "base and class_index require the built-in quantifier."
+            if member_ids is not None or base is not None or class_index is not None:
+                msg = "member_ids, base and class_index require the built-in quantifier."
                 raise ValueError(msg)
             if isinstance(quantifier, Mapping):
                 if not quantifier:
@@ -243,6 +275,16 @@ class ProblyPredictor:
             elif not callable(quantifier):
                 msg = "quantifier must be a callable or a mapping of names to measures."
                 raise TypeError(msg)
+        if member_ids is not None and (
+            isinstance(member_ids, str)
+            or not isinstance(member_ids, Sequence)
+            or not member_ids
+            or any(not isinstance(key, str) or not key.strip() for key in member_ids)
+            or len(set(member_ids)) != len(member_ids)
+        ):
+            msg = "member_ids must be an ordered sequence of unique nonempty strings."
+            raise ValueError(msg)
+        self.member_ids = None if member_ids is None else tuple(member_ids)
         self.representer = representer
         self.class_index = class_index
         self.base = base
@@ -258,6 +300,32 @@ class ProblyPredictor:
     def output(self) -> str:
         """The scalar output selected by :meth:`__call__`."""
         return self._output
+
+    def output_key(self, name: str, *, member: str | None = None) -> str:
+        """Return the scalar key for an aggregate or a named member of the sample.
+
+        Args:
+            name: A configured output, or ``probability`` or ``entropy`` for a member.
+            member: A declared member ID, or None for an aggregate.
+
+        Returns:
+            The corresponding key in :meth:`evaluate_outputs`.
+
+        Raises:
+            ValueError: If the member or member-level measure is unavailable.
+        """
+        if member is None:
+            return _output_name(name)
+        if self.member_ids is None or member not in self.member_ids:
+            msg = f"Unknown member {member!r}. Configure member_ids on the predictor."
+            raise ValueError(msg)
+        if name not in ("probability", "entropy"):
+            msg = "A member output must be 'probability' or 'entropy'."
+            raise ValueError(msg)
+        if name == "probability" and self.class_index is None:
+            msg = "Member probabilities require class_index."
+            raise ValueError(msg)
+        return _member_key(name, member)
 
     def _context(self) -> AbstractContextManager[object]:
         if self._evaluation_context is None:
@@ -293,6 +361,7 @@ class ProblyPredictor:
                 representation,
                 class_index=self.class_index,
                 base=self.base,
+                member_ids=self.member_ids,
             )
             if self._n_classes is not None and n_classes != self._n_classes:
                 msg = f"Expected {self._n_classes} classes, got {n_classes}."

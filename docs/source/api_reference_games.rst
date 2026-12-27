@@ -154,6 +154,9 @@ A coalition follows the same path for each measure.
    * - Unweighted sample of categorical distributions
      - Also ``aleatoric`` (mean entropy) and ``epistemic`` (entropy of the mean minus
        mean entropy). Weighted samples need a custom quantifier with consistent weights.
+   * - Named members of that sample
+     - Supply stable ``member_ids`` to enable ``game.for_output("entropy", member=...)``
+       or ``"probability"`` for a fixed class.
    * - Other representations
      - Pass a mapping of names to measures, e.g. ``{"variance": sample_variance}`` for
        numeric samples or ``{"size": conformal_set_size}`` for one-hot conformal sets.

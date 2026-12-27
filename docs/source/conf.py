@@ -460,15 +460,17 @@ _PYPI_ICON = (
     ".248.248 0 0 0-.25 0ZM2.5 5.677v5.372c0 .09.047.171.125.216l4.625 2.683V8.432Zm6.25 8.271"
     ' 4.625-2.683a.25.25 0 0 0 .125-.216V5.677L8.75 8.432Z"></path></svg>'
 )
+_fork_preview = os.environ.get("SHAPIQ_FORK_PREVIEW") == "1"
+_repository = "smtyyy/shapiq-probly" if _fork_preview else "mmschlk/shapiq"
 html_theme_options = {
     "sidebar_hide_name": True,  # the logo (inline, see _inline_logo) carries the name
     # "view" and "edit" buttons; _templates/components maps the gallery pages to their scripts
     # and leaves them out on the generated API pages, which have no source file in the repository
-    "source_repository": "https://github.com/mmschlk/shapiq/",
+    "source_repository": f"https://github.com/{_repository}/",
     "source_branch": "main",
     "source_directory": "docs/source/",
     "footer_icons": [
-        {"name": "GitHub", "url": "https://github.com/mmschlk/shapiq", "html": _GITHUB_ICON},
+        {"name": "GitHub", "url": f"https://github.com/{_repository}", "html": _GITHUB_ICON},
         {"name": "PyPI", "url": "https://pypi.org/project/shapiq/", "html": _PYPI_ICON},
     ],
     # brand colors of the probly and shapiq family (see _static/css/tokens.css), darkened or
@@ -492,6 +494,12 @@ html_theme_options = {
         "color-code-background": "var(--shapiq-surface-raised)",
     },
 }
+
+if _fork_preview:
+    html_theme_options["announcement"] = (
+        f'Fork preview · <a href="https://github.com/{_repository}">GitHub</a>'
+        ' · <a href="https://shapiq.readthedocs.io/en/stable/">Official docs</a>'
+    )
 
 html_sidebars = {
     "**": [
@@ -740,11 +748,12 @@ _REDIRECTS = {
     },
 }
 
+_ROBOTS_META = '<meta name="robots" content="noindex">' if _fork_preview else ""
 _REDIRECT_PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Moved</title>
+  {robots}<title>Moved</title>
   <meta http-equiv="refresh" content="0; url={target}">
   <link rel="canonical" href="{target}">
 </head>
@@ -764,7 +773,13 @@ def _write_redirects(app, exception) -> None:
             continue
         page.parent.mkdir(parents=True, exist_ok=True)
         target = Path(os.path.relpath(outdir / f"{new}.html", page.parent)).as_posix()
-        page.write_text(_REDIRECT_PAGE.format(target=target), encoding="utf-8")
+        page.write_text(_REDIRECT_PAGE.format(target=target, robots=_ROBOTS_META), encoding="utf-8")
+
+
+def _noindex_preview(app, pagename, templatename, context, doctree) -> None:  # noqa: ARG001
+    """Keep the fork preview out of search indexes while preserving page metadata."""
+    if pagename != "search":  # Sphinx and Furo already mark the search page as noindex.
+        context["metatags"] = context.get("metatags", "") + _ROBOTS_META
 
 
 def setup(app) -> None:
@@ -772,6 +787,8 @@ def setup(app) -> None:
     app.connect("autodoc-process-docstring", _use_the_defining_module_docstring, priority=400)
     app.connect("missing-reference", _link_reexported_names)
     app.connect("build-finished", _write_redirects)
+    if _fork_preview:
+        app.connect("html-page-context", _noindex_preview)
     app.connect("doctree-read", _short_navigation_titles, priority=900)  # after the title collector
 
 

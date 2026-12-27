@@ -200,7 +200,11 @@ jobs:
                 run: uv sync --all-extras
             -   name: Run unit tests and measure coverage
                 run: uv run pytest "tests/shapiq" --cov=shapiq --cov-report=xml -n logical
+            -   name: Report coverage in the fork
+                if: github.repository == 'smtyyy/shapiq-probly'
+                run: uv run --no-sync coverage report
             -   name: Upload coverage to codecov
+                if: github.repository != 'smtyyy/shapiq-probly'
                 uses: codecov/codecov-action@v7
                 with:
                     token: ${{ secrets.CODECOV_TOKEN }}

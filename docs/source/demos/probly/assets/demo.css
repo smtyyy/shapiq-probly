@@ -1,0 +1,152 @@
+.probly-demo {
+  --pr-border: 1px solid var(--shapiq-border);
+  --pr-key: color-mix(in srgb, var(--color-brand-primary, var(--brand-ink-blue)) 66%, currentColor);
+  container-type: inline-size;
+  font: inherit;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--shapiq-surface);
+  border: var(--pr-border);
+  border-radius: var(--shapiq-radius);
+  margin: 1rem 0;
+  line-height: 1.35;
+  padding: clamp(8px, 2vw, 16px);
+}
+.probly-demo * { box-sizing: border-box; }
+.probly-demo small { color: color-mix(in srgb, var(--shapiq-text-muted) 65%, currentColor); display: block; font-size: .83rem; }
+.probly-demo button, .probly-demo summary {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  scroll-margin-block: 100px;
+}
+.probly-demo button {
+  background: var(--shapiq-surface);
+  border: var(--pr-border);
+  border-radius: var(--shapiq-radius-small);
+  padding: 5px 8px;
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.probly-demo button:is(:hover, [aria-pressed=true]) {
+  border-color: var(--pr-key);
+  background: color-mix(in srgb, var(--pr-key) 4%, var(--shapiq-surface));
+}
+.probly-demo button[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--pr-key);
+  color: var(--pr-key);
+  font-weight: 650;
+}
+.probly-demo :is(button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.probly-demo [role=group], .probly-demo .pr-results, .probly-demo .pr-heads {
+  display: grid;
+  gap: 6px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.probly-demo .pr-controls, .probly-demo .pr-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.probly-demo .pr-controls [role=group] { width: min(100%, 16rem); }
+.probly-demo .pr-main {
+  display: grid;
+  grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+  gap: 16px;
+  margin: 12px 0;
+}
+.probly-demo .pr-input { display: grid; align-content: center; gap: 5px; }
+.probly-demo .pr-input img {
+  width: 100%;
+  max-width: 175px;
+  margin: auto;
+  height: auto;
+  border-radius: var(--shapiq-radius-small);
+}
+.probly-demo .pr-scores { display: grid; align-content: space-between; gap: 8px; }
+.probly-demo .pr-heads { text-align: center; font-size: .8rem; }
+.probly-demo .pr-track {
+  height: 6px;
+  background: var(--shapiq-border);
+  margin: 5px 0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.probly-demo .pr-track div { background: var(--shapiq-blue); height: 100%; }
+.probly-demo .pr-measures, .probly-demo .pr-matrix {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+.probly-demo .pr-measures button { text-align: left; }
+.probly-demo .pr-measures b, .probly-demo .pr-results b { display: block; font-size: 1rem; }
+.probly-demo .pr-game { border-top: var(--pr-border); padding-top: 10px; }
+.probly-demo .pr-matrix {
+  margin: 8px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.probly-demo .pr-matrix button {
+  display: grid;
+  grid-template-columns: 35px 1fr;
+  align-items: center;
+  column-gap: 5px;
+  font-size: .82rem;
+}
+.probly-demo .pr-matrix img { grid-row: span 2; border-radius: 4px; width: 35px; }
+.probly-demo .pr-matrix b { font-size: .93rem; }
+.probly-demo .pr-contrast { margin: 0 0 10px; }
+.probly-demo .pr-results {
+  padding: 8px 0;
+  text-align: center;
+  background: var(--shapiq-surface-raised);
+  border-radius: 8px;
+  margin-top: 5px;
+}
+.probly-demo .pr-results div:last-child { border-left: 2px solid var(--shapiq-border); }
+.probly-demo .pr-results [data-sign=negative] { color: color-mix(in srgb, var(--brand-ink-blue) 56%, currentColor); }
+.probly-demo .pr-results [data-sign=positive] { color: color-mix(in srgb, var(--brand-ink-red) 64%, currentColor); }
+.probly-demo details { margin: 10px 0 0; border: 0; background: none; box-shadow: none; padding: 0; }
+.probly-demo summary { padding: 5px 0; font-weight: 600; color: var(--pr-key); }
+.probly-demo details [role=group] { max-width: 24rem; margin-top: 6px; }
+.probly-demo table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.probly-demo :is(th, td) { text-align: right; padding: 4px; border-bottom: var(--pr-border); }
+.probly-demo caption { text-align: left; color: var(--shapiq-text-muted); }
+.probly-demo .pr-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 636px) {
+  .probly-demo .pr-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .probly-demo .pr-main { gap: 10px; }
+  .probly-demo .pr-heads span { font-size: .72rem; }
+  .probly-demo button { padding: 5px; }
+}
+@container (max-width: 515px) {
+  .probly-demo .pr-controls [role=group] { width: 100%; }
+  .probly-demo .pr-main { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .probly-demo .pr-input {
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .probly-demo .pr-input img { grid-row: span 2; }
+  .probly-demo .pr-scores { gap: 6px; }
+  .probly-demo .pr-matrix button { grid-template-columns: 28px 1fr; }
+  .probly-demo .pr-matrix img { width: 28px; }
+  .probly-demo .pr-measures span, .probly-demo .pr-results { font-size: .8rem; }
+  .probly-demo .pr-results b, .probly-demo .pr-measures b { font-size: .9rem; }
+  .probly-demo table, .probly-demo small { font-size: .78rem; }
+  .probly-demo :is(th, td) { padding: 3px 1px; }
+}
+@container (max-width: 320px) {
+  .probly-demo .pr-heads { gap: 2px; }
+  .probly-demo .pr-heads span { font-size: .67rem; }
+  .probly-demo .pr-matrix button { grid-template-columns: 1fr; }
+  .probly-demo .pr-matrix img { display: none; }
+  .probly-demo .pr-results b { font-size: .8rem; }
+  .probly-demo .pr-input { grid-template-columns: 72px minmax(0, 1fr); }
+  .probly-demo table { font-size: .7rem; }
+}

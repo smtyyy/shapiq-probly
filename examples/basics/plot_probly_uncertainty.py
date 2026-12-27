@@ -153,4 +153,6 @@ plt.show()
 # Although the mean probability returns to 50%, the first model moves up by
 # 0.5 and the third moves down by 0.5. The diamond is the mean contribution
 # per coordinate. Within each row, the dots from top to bottom follow
-# the order of the models. See :ref:`games-probly` for the supported outputs.
+# the order of the models. See :ref:`games-probly` for the supported outputs and
+# :doc:`the interactive colour experiment </demos/probly/index>` for another
+# case where averaging hides opposing changes.

@@ -183,6 +183,22 @@ Explaining Vision-Language Models
    with ProxySHAP :cite:p:`Thies.2026`. :doc:`More about this demo <demos/fixlip/index>`.
 
 
+Can Models Agree and Still Be Wrong?
+-------------------------------------
+
+Can a blue background make five classifiers call a cat a dog? Pick **100%** so that
+every training cat was on yellow and every dog on blue. Switch the cat between the
+two colours. Then compare **90%** and **100%** on blue. When do the classifiers
+disagree more, and when do they get the answer wrong?
+
+.. shapiq-demo:: probly
+   :fallback: images/hero_probly_demo.png
+   :alt: A cat on a blue background, the five probabilities of dog and the contributions of portrait and colour.
+
+``probly`` measures predictive uncertainty. ``shapiq`` explains which inputs change it.
+:doc:`Explore both orders, shared mistakes and the control experiment <demos/probly/index>`.
+
+
 What's Inside
 -------------
 

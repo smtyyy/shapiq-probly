@@ -1,6 +1,9 @@
 # Background colour and predictive uncertainty
 
-The fixed predictions in `../assets/data.js` were computed on the two synthetic portraits.
+The landing page and the demo use the same static results. The browser selects
+values from `../assets/data.js`. It never trains a model or estimates a missing
+coalition. Keep the two generated portraits, the static data, the card screenshot
+and the numerical examples in the page together.
 
 ## Check the stored results
 
@@ -15,7 +18,7 @@ and head order to the reference fit. Each per-condition digest covers the five
 rows of four dog probabilities rounded to eight decimals. The numerical checks
 use the original precision. They recompute the binary entropies, both Shapley
 values and the mixed difference from the predictions alone. A deliberate new fit
-requires reviewing the ordered probabilities, the control results and
+requires reviewing the ordered probabilities, the control results, the page and
 the reference fingerprints together.
 
 ## Reproduce the models
@@ -60,9 +63,14 @@ The exploratory comparison included the final class token and mean patch vectors
 from blocks 6, 9 and 12. Block 9 was deliberately selected for a visible colour
 effect. The final class token at 100% is a sensitivity check. The script prints
 correct counts in the two colour assignments, class changes and common errors
-for the reversed assignment.
+for the reversed assignment. See the page for the interpretation and limits.
 
 The portrait bit is the high bit, the background bit the low bit. Each game
 uses cat on yellow, cat on blue, dog on yellow and dog on blue in that order.
 The head IDs follow the fixed training groups. The class order is cat, dog.
 Keep probabilities on the 0–1 scale for differences and use nats for entropies.
+The browser reports individual entropy contributions separately from ensemble EU.
+
+For a new screenshot, follow the framing instructions in the
+[demo guide](../../README.md). Capture the default light view at 770 CSS pixels
+inside the 976 by 626 frame at a device scale factor of two.

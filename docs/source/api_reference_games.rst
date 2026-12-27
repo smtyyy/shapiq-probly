@@ -121,6 +121,8 @@ Explanation Games
 Explaining Uncertainty with probly
 ------------------------------------
 
+:doc:`Bike rentals <auto_examples/applications/plot_probly_bike_sharing>` shows how to
+explain the mean and spread of regression predictions.
 Install the :ref:`optional extras <install-probly>` for your model.
 
 A coalition follows the same path for each measure.

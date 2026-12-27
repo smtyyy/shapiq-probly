@@ -89,6 +89,10 @@ or several at once:
    * - ``games``
      - The games of :mod:`shapiq_games` that need deep learning or foundation models: image,
        language, and causal games (PyTorch, transformers, TabPFN, scikit-image, XGBoost).
+   * - ``probly``
+     - :ref:`Prediction and uncertainty measures <games-probly>` (Python 3.12 to 3.14).
+   * - ``probly-torch``
+     - Adds PyTorch for models and representations using tensors.
    * - ``benchmark``
      - The datasets and models of :mod:`shapiq_benchmark` (OpenML, UCI, XGBoost, LightGBM,
        CatBoost, Optuna); includes ``games``.
@@ -97,6 +101,15 @@ or several at once:
 
    When a package of an extra is missing, the feature that needs it tells you which extra to
    install.
+
+.. _install-probly:
+
+Trying probly from a checkout
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The :ref:`probly integration <games-probly>` requires a checkout that includes the
+``probly`` extra. From its root, with Python 3.12 to 3.14, run
+``pip install ".[probly]"``.
 
 
 Development Setup

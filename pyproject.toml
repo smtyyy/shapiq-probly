@@ -62,6 +62,9 @@ keywords = [
 ]
 
 [project.optional-dependencies]
+# probly 0.9.1 supports Python 3.12-3.14. In 0.9.2 Gaussian variance dispatch is ambiguous.
+probly = ["probly>=0.9.1,!=0.9.2,<0.10; python_version < '3.15'"]
+probly-torch = ["shapiq[probly]; python_version < '3.15'", "torch; python_version < '3.15'"]
 graph = [
     # required by shapiq.graph (GraphExplainer, GraphGame); torch-geometric 2.8 fails on Python 3.15
     # (its type inspector calls typing._eval_type with the pre-3.15 signature)
@@ -369,6 +372,10 @@ dev = [
     {include-group = "lint"},
     {include-group = "all_ml"},
 ]
+
+[tool.uv.sources]
+# Reproduce the development environments without embedding a VCS URL in the wheel.
+probly = { git = "https://github.com/pwhofman/probly.git", rev = "1189b3aef174b4aa4d5755de1cddbd1733a8b200" }
 
 [tool.uv]
 # Not a dependency: treelite only enters the environment through woodelf-explainer.

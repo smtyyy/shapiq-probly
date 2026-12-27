@@ -116,6 +116,49 @@ Explanation Games
    TabularGlobalExplanation
    TabularUncertaintyExplanation
 
+.. _games-probly:
+
+Explaining Uncertainty with probly
+------------------------------------
+
+Install the :ref:`optional extras <install-probly>` for your model.
+
+The `probly representer <https://pwhofman.github.io/probly/latest/getting_started.html>`_
+returns a distribution, a sample or another representation.
+:class:`probly.ProblyPredictor` uses probly's entropy decomposition or your own measures.
+The class probability refers to one fixed class. The entropies describe the entire
+distribution over classes. Pass the predictor to :class:`TabularLocalExplanation`
+to explain a scalar output with standard imputation.
+
+.. list-table::
+   :header-rows: 1
+   :class: shapiq-table
+
+   * - Representation
+     - Outputs and conventions
+   * - One categorical distribution
+     - ``total`` entropy and, for a fixed ``class_index``, ``probability``.
+       The last axis indexes classes. Entropy is in nats unless ``base`` is set.
+   * - Unweighted sample of categorical distributions
+     - Also ``aleatoric`` (mean entropy) and ``epistemic`` (entropy of the mean minus
+       mean entropy). Weighted samples need a custom quantifier with consistent weights.
+   * - Other representations
+     - Pass a mapping of names to measures, e.g. ``{"variance": sample_variance}`` for
+       numeric samples or ``{"size": conformal_set_size}`` for one-hot conformal sets.
+       A callable can return a mapping or a probly decomposition, e.g.
+       ``SecondOrderVarianceDecomposition`` on unweighted Gaussian samples.
+       Set ``output`` to a returned name. Each measure must return a finite real vector of
+       shape ``(1,)`` for one input row. Use stable names and define units in the quantifier.
+
+See the `probly guide <https://pwhofman.github.io/probly/latest/guide/core_pillars.html>`_
+for the representation and quantification steps. A custom measure need not be additive.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   probly.ProblyPredictor
+
 .. _games-valuation:
 
 Valuation and Selection Games

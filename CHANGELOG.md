@@ -2,6 +2,11 @@
 
 ## Development
 
+### New Features
+
+- Adds optional `probly` and `probly-torch` extras. `shapiq_games.probly` turns prediction
+  representations into scalar outputs.
+
 ## v1.9.0 (2026-12-03)
 
 ### GraphSHAP-IQ for Graph Neural Networks [#550](https://github.com/mmschlk/shapiq/pull/550)

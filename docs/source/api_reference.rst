@@ -134,6 +134,8 @@ Where to Start
    * - explain any model on tabular data
      - :class:`~shapiq.explainer.TabularExplainer`, with an imputer such as
        :class:`~shapiq.imputer.MarginalImputer`
+   * - explain a prediction or its uncertainty
+     - :ref:`games-probly`
    * - explain TabPFN
      - :class:`~shapiq.explainer.TabPFNExplainer`
    * - compute every index of a small game exactly

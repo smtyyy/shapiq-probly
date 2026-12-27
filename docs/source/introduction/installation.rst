@@ -92,7 +92,7 @@ or several at once:
    * - ``probly``
      - :ref:`Prediction and uncertainty games <games-probly>` (Python 3.12 to 3.14).
    * - ``probly-torch``
-     - Adds PyTorch for models and representations using tensors.
+     - Adds PyTorch for reproducible CPU sampling.
    * - ``benchmark``
      - The datasets and models of :mod:`shapiq_benchmark` (OpenML, UCI, XGBoost, LightGBM,
        CatBoost, Optuna); includes ``games``.

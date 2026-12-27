@@ -20,7 +20,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 import shapiq_games as sg
 from shapiq.imputer import GaussianImputer
-from shapiq_games.probly import ImageProblyGame, ProblyGame, ProblyPredictor
+from shapiq_games.probly import ImageProblyGame, ProblyGame, ProblyPredictor, torch_cpu_context
 from tests.shapiq_games.helpers import (
     FakeSentimentPipeline,
     graph_game,
@@ -107,6 +107,26 @@ def _probly_image_game() -> Game:
         preprocess=lambda images: images.mean(axis=(1, 2)) / 255,
     )
     return ImageProblyGame(image, predictor, regions=np.array([[0, 0], [1, 2]]), fill="black")
+
+
+def _probly_mc_game() -> Game:
+    from probly.representer import Sampler
+    from probly.transformation import cast
+
+    torch = pytest.importorskip("torch")
+    with torch.random.fork_rng(devices=[]):
+        torch.set_rng_state(torch.Generator(device="cpu").manual_seed(4).get_state())
+        model = torch.nn.Sequential(
+            torch.nn.Linear(3, 6), torch.nn.Dropout(0.5), torch.nn.Linear(6, 2)
+        ).eval()
+    sampler = Sampler(cast(model, predictor_type="logit_classifier"), num_samples=8, sample_axis=0)
+    predictor = ProblyPredictor(
+        sampler,
+        preprocess=lambda x: torch.as_tensor(x, dtype=torch.float32),
+        evaluation_context=torch_cpu_context(model),
+        random_state=7,
+    )
+    return ProblyGame(3, predictor, cache_size=1)
 
 
 # name -> (factory, centered: whether v(empty) == 0); every game is built from objects
@@ -249,6 +269,7 @@ GAMES: dict[str, tuple[Callable[[], Game], bool]] = {
     "probly": (_probly_game, True),
     "probly_raw": (lambda: _probly_game(normalize=False), False),
     "probly_image": (_probly_image_game, True),
+    "probly_mc_dropout": (_probly_mc_game, True),
     "graph": (graph_game, True),
 }
 # games with optional dependencies
@@ -258,6 +279,7 @@ _NEEDS = {
     "probly": "probly",
     "probly_raw": "probly",
     "probly_image": "probly",
+    "probly_mc_dropout": "probly",
 }
 
 

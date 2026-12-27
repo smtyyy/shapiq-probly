@@ -163,6 +163,10 @@ A coalition follows the same path for each measure.
 See the `probly guide <https://pwhofman.github.io/probly/latest/guide/core_pillars.html>`_
 for the representation and quantification steps. A custom measure need not be additive.
 
+For CPU dropout, use a probly sampler
+with :func:`probly.torch_cpu_context`. Resetting the seed only aligns draws if the sequence
+and shapes of random operations stay the same, for example on a fixed-width head.
+
 .. autosummary::
    :toctree: generated/
    :nosignatures:
@@ -170,6 +174,7 @@ for the representation and quantification steps. A custom measure need not be ad
    probly.ProblyPredictor
    probly.ProblyGame
    probly.ImageProblyGame
+   probly.torch_cpu_context
 
 .. _games-valuation:
 

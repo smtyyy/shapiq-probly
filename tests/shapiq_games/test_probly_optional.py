@@ -25,9 +25,9 @@ def test_public_imports_do_not_require_probly_torch_or_jax():
         import shapiq
         assert 'shapiq_games' not in sys.modules
         import shapiq_games
-        from shapiq_games.probly import ImageProblyGame, ProblyGame, ProblyPredictor
+        from shapiq_games.probly import ImageProblyGame, ProblyGame, ProblyPredictor, torch_cpu_context
 
-        for name in ("ImageProblyGame", "ProblyGame", "ProblyPredictor"):
+        for name in ("ImageProblyGame", "ProblyGame", "ProblyPredictor", "torch_cpu_context"):
             assert not hasattr(shapiq_games, name)
         assert not any(name.split('.')[0] in {'probly', 'torch', 'jax', 'flax'} for name in sys.modules)
         try:

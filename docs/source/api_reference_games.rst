@@ -131,7 +131,8 @@ A coalition follows the same path for each measure.
 #. A game constructs inputs from the selected players. Pass a predictor directly to
    :class:`TabularLocalExplanation` for standard imputation, use :class:`probly.ImageProblyGame`
    for image regions, or supply your own coalition mapping to :class:`probly.ProblyGame`.
-#. The `probly representer <https://pwhofman.github.io/probly/latest/getting_started.html>`_
+#. The `probly representer
+   <https://pwhofman.github.io/probly/latest/api/probly.representer.representer_function.html#probly.representer.representer>`_
    returns a distribution, a sample or another representation. Keep the same class order,
    target and member identities throughout the game.
 #. :class:`probly.ProblyPredictor` uses probly's entropy decomposition or your own measures.

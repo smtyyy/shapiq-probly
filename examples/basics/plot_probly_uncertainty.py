@@ -69,7 +69,8 @@ for tag, row in zip("AB", probabilities.T, strict=True):
 # from A to B. In the next table, column x switches only x, giving
 # (0.7, 0.15). Column y switches only y, giving (0.5, 0.0).
 #
-# The probly `representer <https://pwhofman.github.io/probly/latest/getting_started.html>`_
+# The probly `representer
+# <https://pwhofman.github.io/probly/latest/guide/core_pillars.html#pillar-2-representation>`_
 # collects one class distribution per model. ``ProblyPredictor`` quantifies
 # this sample. With ``game.for_output(...)``, we can use the mean probability
 # of class 1 (P) or any of three uncertainty measures as the value of a

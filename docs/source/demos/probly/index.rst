@@ -139,8 +139,8 @@ shortcut in this setup. It does not estimate its prevalence in vision models.
 
 Each logistic head uses a disjoint group of 20 cats and 20 dogs. The groups are
 fixed across settings and share a backbone. The `probly representer
-<https://pwhofman.github.io/probly/latest/getting_started.html>`_ collects the five
-class distributions. :class:`~shapiq_games.probly.ProblyPredictor` uses probly's
+<https://pwhofman.github.io/probly/latest/guide/core_pillars.html#pillar-2-representation>`_
+collects the five class distributions. :class:`~shapiq_games.probly.ProblyPredictor` uses probly's
 mean prediction and entropy decomposition. :class:`~shapiq_games.probly.ProblyGame`
 exposes each measure as a scalar game, and :class:`~shapiq.ExactComputer`
 enumerates all four coalitions.

@@ -7,6 +7,7 @@ visualising Shapley values and interaction scores.
 from .bar import bar_plot
 from .beeswarm import beeswarm_plot
 from .force import force_plot
+from .heatmap import interaction_heatmap_plot, region_attribution_plot
 from .member import member_plot
 from .network import network_plot
 from .scatter import scatter_plot
@@ -24,7 +25,9 @@ __all__ = [
     "si_graph_plot",
     "force_plot",
     "bar_plot",
+    "interaction_heatmap_plot",
     "member_plot",
+    "region_attribution_plot",
     "waterfall_plot",
     "sentence_plot",
     "upset_plot",

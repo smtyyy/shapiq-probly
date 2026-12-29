@@ -11,6 +11,7 @@ import pytest
 
 from shapiq import ExactComputer, Game
 from shapiq_games.outputs import GameOutputs
+from shapiq_games.vision import image_outputs
 
 
 class _Scores:
@@ -52,8 +53,19 @@ def _mean_and_offset(rows: np.ndarray) -> dict[str, np.ndarray]:
 
 
 @pytest.mark.parametrize("normalize", [False, True])
-def test_views_center_independently_and_preserve_precomputed_values(tmp_path, *, normalize):
-    source = GameOutputs(2, _mean_and_offset, normalize=normalize)
+@pytest.mark.parametrize("image", [False, True])
+def test_views_center_independently_and_preserve_precomputed_values(tmp_path, *, normalize, image):
+    if image:
+        source = image_outputs(
+            np.ones((1, 2, 3), dtype=np.uint8),
+            _mean_and_offset,
+            regions=np.array([[0, 1]]),
+            fill="black",
+            normalize=normalize,
+        )
+    else:
+        source = GameOutputs(2, _mean_and_offset, normalize=normalize)
+
     mean = source.for_output("mean")
     mean.precompute()
     assert mean.normalization_value == 0

@@ -20,6 +20,8 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 import shapiq_games as sg
 from shapiq.imputer import GaussianImputer
+from shapiq_games.outputs import GameOutputs
+from shapiq_games.vision import image_outputs
 from tests.shapiq_games.helpers import (
     FakeSentimentPipeline,
     graph_game,
@@ -76,6 +78,16 @@ def _gaussian_game(model: object) -> Game:
 def _image_game() -> Game:
     image = np.random.default_rng(0).integers(0, 255, (48, 48, 3), dtype=np.uint8)
     return sg.ImageClassifier(image, model=mean_brightness_classifier, n_superpixels=6)
+
+
+def _scores(rows: np.ndarray) -> dict[str, np.ndarray]:
+    mean = rows.reshape(len(rows), -1).mean(axis=1)
+    return {"mean": mean, "offset": 1 + mean}
+
+
+def _image_outputs_game() -> Game:
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    return image_outputs(image, _scores, regions=np.array([[0, 0], [1, 2]])).for_output("offset")
 
 
 # name -> (factory, centered: whether v(empty) == 0); every game is built from objects
@@ -215,6 +227,12 @@ GAMES: dict[str, tuple[Callable[[], Game], bool]] = {
         True,
     ),
     "image_callable": (_image_game, True),
+    "game_outputs": (lambda: GameOutputs(3, _scores, cache_size=1).for_output("offset"), True),
+    "game_outputs_raw": (
+        lambda: GameOutputs(3, _scores, normalize=False).for_output("offset"),
+        False,
+    ),
+    "image_outputs": (_image_outputs_game, True),
     "graph": (graph_game, True),
 }
 # games with an optional dependency (superpixels, graph neural networks)

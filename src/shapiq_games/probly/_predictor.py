@@ -11,6 +11,7 @@ import numpy as np
 
 from shapiq.utils.modules import safe_isinstance
 from shapiq_games._optional import require
+from shapiq_games.outputs import _output_name, _output_names, _output_vector
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -40,31 +41,6 @@ def _check_schema(previous: _Schema | None, current: _Schema) -> None:
         raise ValueError(msg)
 
 
-def _as_numpy(value: object) -> np.ndarray:
-    """Convert an output to a detached floating NumPy array."""
-    if safe_isinstance(value, "torch.Tensor"):
-        import torch
-
-        tensor = cast("torch.Tensor", value).detach()
-        if tensor.is_complex() or tensor.dtype == torch.bool:
-            msg = "Output values must be real numbers."
-            raise ValueError(msg)
-        return tensor.cpu().double().numpy()
-    array = np.asarray(value)
-    if np.ma.is_masked(value) or array.dtype.kind not in "iuf":
-        msg = "Output values must be real numbers without masked entries."
-        raise ValueError(msg)
-    return array.astype(float, copy=False)
-
-
-def _output_name(output: object) -> str:
-    """Validate a scalar output's name."""
-    if not isinstance(output, str) or not output.strip():
-        msg = "output must be a nonempty string."
-        raise ValueError(msg)
-    return output
-
-
 def _member_key(name: str, member: str) -> str:
     """Keep member quantities distinct from aggregate measures."""
     return f"{name}[{member}]"
@@ -74,10 +50,9 @@ def _select(names: tuple[str, ...], requested: tuple[str, ...] | None) -> tuple[
     """Resolve a fixed selection against the full schema, without reading any values."""
     if requested is None:
         return names
+    available = frozenset(names)
     for name in requested:
-        if name not in names:
-            msg = f"Output {name!r} is unavailable. Available outputs: {', '.join(names)}."
-            raise ValueError(msg)
+        _output_name(name, available)
     return requested
 
 
@@ -87,18 +62,6 @@ def _decomposition_names(decomposition: Decomposition) -> tuple[str, ...]:
 
     components = decomposition.components
     return tuple(name for name in _AGGREGATES if notion_registry[name] in components)
-
-
-def _scalars(name: str, values: object, size: int) -> FloatVector:
-    """Check that the result assigns one finite real number to each input."""
-    vector = _as_numpy(values)
-    if vector.shape != (size,):
-        msg = f"Output {name!r} must have shape ({size},), got {vector.shape}."
-        raise ValueError(msg)
-    if not np.isfinite(vector).all():
-        msg = f"Output {name!r} must contain only finite values."
-        raise ValueError(msg)
-    return vector
 
 
 class ProblyPredictor:
@@ -451,7 +414,8 @@ class ProblyPredictor:
             mapping = cast("Mapping[str, object]", outputs)
             values = {name: mapping[name] for name in _select(names, requested)}
         results = {
-            name: float(_scalars(name, values[name], len(batch))[0]) for name in requested or names
+            name: float(_output_vector(name, values[name], len(batch))[0])
+            for name in requested or names
         }
         return results, (names, n_classes)
 
@@ -476,13 +440,11 @@ class ProblyPredictor:
         batch = _input_batch(batch)
         requested = None
         if outputs is not None:
-            if isinstance(outputs, str) or not isinstance(outputs, Sequence) or not outputs:
+            if not isinstance(outputs, Sequence):
                 msg = "outputs must be a nonempty sequence of distinct output names."
                 raise ValueError(msg)
-            requested = tuple(_output_name(name) for name in outputs)
-            if len(set(requested)) != len(requested):
-                msg = "outputs must contain distinct names."
-                raise ValueError(msg)
+            _output_names(outputs)
+            requested = tuple(outputs)
         schema = self._schema
         if schema is not None:
             selected = _select(schema[0], requested)

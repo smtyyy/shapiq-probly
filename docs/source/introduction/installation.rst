@@ -89,6 +89,10 @@ or several at once:
    * - ``games``
      - The games of :mod:`shapiq_games` that need deep learning or foundation models: image,
        language, and causal games (PyTorch, transformers, TabPFN, scikit-image, XGBoost).
+   * - ``probly``
+     - :ref:`Predictive uncertainty <games-probly>` with probly on Python 3.12 to 3.14.
+   * - ``probly-torch``
+     - Adds PyTorch to ``probly`` for reproducible CPU sampling.
    * - ``benchmark``
      - The datasets and models of :mod:`shapiq_benchmark` (OpenML, UCI, XGBoost, LightGBM,
        CatBoost, Optuna); includes ``games``.

@@ -116,6 +116,59 @@ Explanation Games
    TabularGlobalExplanation
    TabularUncertaintyExplanation
 
+.. _games-probly:
+
+Predictive uncertainty with probly
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For entropy in bits from a random forest classifier, see :class:`TabularUncertaintyExplanation`.
+For other ensembles, samplers or scalar measures, install the ``probly`` extra (Python 3.12 to
+3.14). From a checkout, run ``pip install ".[probly]"``. The
+:doc:`two moons example <auto_examples/basics/plot_probly_uncertainty>` explains disagreement.
+The :doc:`bike rental example <auto_examples/applications/plot_probly_bike_sharing>` compares
+the mean and spread of numeric predictions.
+
+#. A game such as :class:`TabularLocalExplanation` builds the input for each coalition.
+#. A `probly representer
+   <https://pwhofman.github.io/probly/latest/api/probly.representer.representer_function.html#probly.representer.representer>`_
+   retains the predictive distribution or sample. Keep the class order, member identities and
+   model parameters fixed.
+#. :class:`probly.ProblyPredictor` requests one scalar from this representation for the game.
+   Exact and approximate methods can explain that scalar as usual. Use ``normalize=False``
+   to retain the response to the empty coalition.
+
+.. list-table::
+   :header-rows: 1
+   :class: shapiq-table
+
+   * - Representation
+     - Outputs
+   * - Categorical distribution
+     - ``total`` entropy over all classes, in nats by default. A fixed ``class_index``
+       also enables ``probability`` for that class.
+   * - Unweighted sample of categorical distributions
+     - Entropy of the mean distribution (``total``), mean entropy (``aleatoric``), their
+       difference (``epistemic``) and optionally the mean class probability. Use
+       ``member_ids`` and ``predictor.output_key("entropy", member="M1")`` for one member.
+   * - Other representations or weighted samples
+     - Supply named measures or a callable returning a mapping or a probly decomposition.
+       For example, use ``{"variance": sample_variance}`` on a numeric sample. Each measure
+       returns one finite real number per row, with shape ``(1,)`` for a single row.
+       Specify units and weight conventions appropriate for the measure.
+
+Use ``predictor.evaluate_outputs(rows, outputs=...)`` to select several measures from the same
+representation. Omitting ``outputs`` requests all of them. A custom callable may compute
+additional quantities internally. For stochastic predictions provide an evaluation context,
+such as :func:`probly.torch_cpu_context`. Matching random seeds only aligns the draws when
+random operations run in the same order and with the same shapes for each row.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   probly.ProblyPredictor
+   probly.torch_cpu_context
+
 .. _games-valuation:
 
 Valuation and Selection Games

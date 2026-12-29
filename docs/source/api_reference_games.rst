@@ -162,6 +162,12 @@ additional quantities internally. For stochastic predictions provide an evaluati
 such as :func:`probly.torch_cpu_context`. Matching random seeds only aligns the draws when
 random operations run in the same order and with the same shapes for each row.
 
+To study variation **between explanations**, first explain each fixed member's prediction.
+Use :func:`~shapiq.summarize_explanations` to align the results. For further quantification,
+``probly.representation.sample.create_sample(summary.values, sample_axis=0)`` treats members
+as samples. The spread of a contribution differs from the contribution to disagreement.
+Approximate explanations can also vary because of estimation error.
+
 .. autosummary::
    :toctree: generated/
    :nosignatures:

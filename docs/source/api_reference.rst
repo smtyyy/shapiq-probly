@@ -145,9 +145,33 @@ Where to Start
      - a subclass of :class:`~shapiq.game.Game`, or any function of coalitions
    * - read, combine, and save results
      - :class:`~shapiq.interaction_values.InteractionValues`
+   * - compare explanations across models or draws
+     - :func:`~shapiq.summarize_explanations` and :func:`~shapiq.plot.member_plot`
    * - plot results
      - the methods ``plot_*`` of :class:`~shapiq.interaction_values.InteractionValues`, or
        the functions of :mod:`shapiq.plot`
+
+
+Compare explanations for the same input
+---------------------------------------
+
+Pass a mapping from stable member IDs to :class:`~shapiq.interaction_values.InteractionValues`
+to :func:`~shapiq.summarize_explanations`. Keep the target, units, players and masking fixed.
+The rows of ``summary.values`` follow ``summary.member_ids`` and the columns follow ``summary.terms``.
+Use ``summary.member("M1")`` for one explanation or ``summary.column((0,))`` for one player's
+signed scores. The individual baselines remain available in ``summary.baselines``.
+
+:func:`~shapiq.plot.member_plot` shows why a small mean can hide opposing effects.
+Missing terms differ from measured zeros. Use ``implicit_zeros=True`` only for complete
+exact explanations known to omit zero coefficients, such as a full k-SII computation.
+Filtering can also remove nonzero terms.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   shapiq.summarize_explanations
+   shapiq.ExplanationSummary
 
 
 Modules

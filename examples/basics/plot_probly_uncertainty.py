@@ -15,7 +15,8 @@ from probly.representer import representer
 from sklearn.datasets import make_moons
 from sklearn.neighbors import KNeighborsClassifier
 
-from shapiq import ExactComputer, get_explicit_subsets
+from shapiq import ExactComputer, get_explicit_subsets, summarize_explanations
+from shapiq.plot import member_plot
 from shapiq_games import TabularLocalExplanation
 from shapiq_games.probly import ProblyPredictor
 
@@ -128,6 +129,40 @@ print(f"Pair (x,y) {pair:+.4f} nats")
 # This comparison depends on the reference and the imputer. It describes
 # these models' predictions and does not establish a causal effect.
 # With ``output="aleatoric"`` the same game would explain the drop in AU.
+#
+# Do the models credit the same features?
+# ---------------------------------------
+# Switch the question. Explain each model's **probability of class 1**
+# relative to the same A. We can pass the fitted classifiers to shapiq
+# directly, since each one already provides that probability.
+
+explanations = {}
+for name, model in zip(members, models, strict=True):
+    member_game = TabularLocalExplanation(
+        model,
+        data=X,
+        x=points[1],
+        class_index=1,
+        imputer="baseline",
+        baseline=points[0],
+        normalize=False,
+    )
+    explanations[name] = ExactComputer(member_game)(index="SV", order=1)
+
+summary = summarize_explanations(explanations)
+member_plot(summary, feature_names=["x", "y"], show=False)
+plt.xlabel("Shapley contribution to P(class 1) from A to B")
+plt.show()
+
+# %%
+# Read the **horizontal** positions. For y, M1 contributes +0.5 (pink),
+# M2 zero (grey) and M3 -0.125 (blue). The vertical offsets separate the
+# models. The signed means (diamonds) are -0.125 for x and +0.125 for y.
+# They cancel, consistent with the unchanged mean probability.
+#
+# SD is the population standard deviation of these three contributions.
+# This describes variation across explanations. In the first game, we
+# instead explained the disagreement itself, measured in nats.
 
 # %%
 # Optional: Which neighbours voted?

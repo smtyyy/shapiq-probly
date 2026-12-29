@@ -2,6 +2,18 @@
 
 ## Development
 
+### Share expensive evaluations across scalar games
+
+`shapiq_games.outputs.GameOutputs` shares a bounded cache of raw scores between games for different
+outputs. Use `shapiq_games.vision.image_outputs` with pixel replacement or a bound
+`ViTRegionEncoder` to reuse image features across questions about the same regions.
+
+### Plot signed contributions of regions and pairs
+
+`region_attribution_plot` maps first-order scores to arbitrary regions with optional labels
+and an image overlay. `interaction_heatmap_plot` shows symmetric pair scores. Both distinguish
+missing terms from measured zeros and are available as `InteractionValues` methods.
+
 ### Compare individual explanations
 
 Use `summarize_explanations` to align signed interaction scores and individual baselines across

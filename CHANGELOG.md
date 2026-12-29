@@ -2,6 +2,13 @@
 
 ## Development
 
+### Explain predictive uncertainty with probly
+
+The optional `probly` extra adds `shapiq_games.probly.ProblyPredictor`. Explain a class probability,
+an uncertainty component or a custom scalar measure with existing games such as
+`TabularLocalExplanation`. Use `torch_cpu_context` to repeat the same CPU sampling procedure
+for each input.
+
 ## v1.9.0 (2026-12-03)
 
 ### GraphSHAP-IQ for Graph Neural Networks [#550](https://github.com/mmschlk/shapiq/pull/550)

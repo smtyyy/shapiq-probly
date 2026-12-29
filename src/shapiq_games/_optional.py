@@ -15,8 +15,7 @@ def require(package: str, *, purpose: str | None = None, extra: str = "games") -
     Args:
         package: The importable name of the package (e.g. ``"openml"``).
         purpose: An optional short description of what needs the package, used in the message.
-        extra: The extra of ``shapiq`` that installs the package, ``"games"`` (default) or
-            ``"benchmark"``.
+        extra: The extra of ``shapiq`` that installs the package. Defaults to ``"games"``.
 
     Returns:
         The imported module.
@@ -26,7 +25,9 @@ def require(package: str, *, purpose: str | None = None, extra: str = "games") -
     """
     try:
         return importlib.import_module(package)
-    except ImportError as error:
+    except ModuleNotFoundError as error:
+        if not error.name or (error.name != package and not package.startswith(f"{error.name}.")):
+            raise
         needed_for = f" for {purpose}" if purpose else ""
         msg = (
             f"'{package}' is required{needed_for} but is not installed. Install it with: "

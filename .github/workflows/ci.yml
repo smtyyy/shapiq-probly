@@ -128,6 +128,11 @@ jobs:
             # oversubscribe the runner's cores (seconds serially, minutes in parallel)
             -   name: Run shapiq_games unit tests
                 run: uv run --no-sync pytest "tests/shapiq_games"
+            -   name: Test predictive uncertainty with the optional probly extra
+                run: |
+                    uv sync --no-dev --extra games --extra probly --group test
+                    uv run --no-sync python -c "import probly"
+                    uv run --no-sync pytest tests/shapiq_games/test_probly*.py
     # ----------------------------------------------------------------------------------------------
     # Install, Import, and Test `shapiq_benchmark`
     # ----------------------------------------------------------------------------------------------

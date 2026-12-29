@@ -2,6 +2,12 @@
 
 ## Development
 
+### Compare individual explanations
+
+Use `summarize_explanations` to align signed interaction scores and individual baselines across
+models or draws. The returned `ExplanationSummary` preserves each member's values and reports
+their mean and population standard deviation. `member_plot` shows their signs and spread.
+
 ### Explain predictive uncertainty with probly
 
 The optional `probly` extra adds `shapiq_games.probly.ProblyPredictor`. Explain a class probability,

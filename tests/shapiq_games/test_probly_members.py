@@ -103,3 +103,20 @@ def test_invalid_member_selection_fails_without_inference(name, member, match):
     predictor = ProblyPredictor(lambda _: pytest.fail("unexpected inference"), member_ids=("a",))
     with pytest.raises(ValueError, match=match):
         predictor.output_key(name, member=member)
+
+
+def test_explanation_rows_can_be_quantified_as_a_probly_sample():
+    from probly.quantification import sample_variance
+
+    from shapiq import ExactComputer, summarize_explanations
+
+    def predict(rows):
+        return 0.2 + 0.6 * (rows[:, 0] & ~rows[:, 1])
+
+    first = ExactComputer(predict, n_players=2)(index="SV", order=1)
+    other = ExactComputer(lambda rows: 1 - predict(rows), n_players=2)(index="SV", order=1)
+    summary = summarize_explanations({"a": first, "b": other})
+    sample = create_sample(summary.values, sample_axis=0)
+    expected = [summary.std[term] ** 2 for term in summary.terms]
+    np.testing.assert_allclose(sample_variance(sample), expected, atol=1e-12)
+    np.testing.assert_allclose(sample.sample_mean(), summary.mean.values, atol=1e-12)

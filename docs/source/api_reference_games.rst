@@ -227,6 +227,105 @@ Image and Language Games
    ImageTextSimilarity
    SentimentAnalysis
 
+.. _games-shared-outputs:
+
+Sharing evaluations across games
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a single output, use an existing game directly. For several measures requested on
+overlapping coalitions, :class:`outputs.GameOutputs` shares the computation across scalar games.
+Its evaluator maps a boolean matrix of shape ``(batch, players)`` to a dictionary of
+names and vectors of shape ``(batch,)``. If all coalitions are known in advance, evaluating
+them once and using the resulting columns as game tables can be simpler.
+
+Each ``for_output(name)`` game has its own baseline and precomputed table. The shared cache
+keeps only raw scores. ``clear_cache()`` leaves these baselines and tables intact.
+Create a new source after changing the model, masking, inputs or requested outputs.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   outputs.GameOutputs
+
+.. _games-vit:
+
+Explaining several scores from one image
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use :func:`vision.image_outputs` with an RGB image and region map for pixel replacement,
+or with :meth:`vision.ViTRegionEncoder.bind` to intervene on a vision transformer's patches.
+With ``mask_strategy="remove"``, only visible patches and the class token enter attention.
+Patches keep their original positions. Gray regions in ``masked_image`` are a preview.
+Nearly empty inputs can be far from the training distribution.
+
+For example, one set of heads can give both their average entropy (AU) and
+their disagreement (EU). Create the two games from the same source to reuse
+both scores when the requested regions overlap.
+
+.. dropdown:: Try it offline with four patches and two uncertainty measures
+
+   This example uses the ``games`` and ``probly`` extras. Random weights demonstrate reuse.
+   For an explanation, train the heads on :meth:`vision.ViTRegionEncoder.encode_images`
+   features from the same frozen encoder.
+
+   .. code-block:: python
+
+      from functools import partial
+
+      import numpy as np
+      import torch
+      from probly.representer import representer
+      from probly.transformation import cast
+      from transformers import ViTConfig, ViTImageProcessor, ViTModel
+
+      from shapiq_games.probly import ProblyPredictor
+      from shapiq_games.vision import ViTRegionEncoder, image_outputs
+
+      config = ViTConfig(
+          image_size=16, patch_size=8, hidden_size=16, num_hidden_layers=1,
+          num_attention_heads=4, intermediate_size=32,
+      )
+      processor = ViTImageProcessor(size={"height": 16, "width": 16})
+      with torch.random.fork_rng(devices=[]):
+          torch.default_generator.manual_seed(7)
+          encoder = ViTRegionEncoder(ViTModel(config, add_pooling_layer=False), processor)
+          heads = [
+              cast(torch.nn.Linear(16, 2).double().eval(), predictor_type="logit_classifier")
+              for _ in range(3)
+          ]
+
+      image = np.random.default_rng(42).integers(256, size=(16, 16, 3), dtype=np.uint8)
+      features = encoder.bind(image, grid=(2, 2), mask_strategy="remove")
+      preprocess = partial(torch.as_tensor, dtype=torch.float64)
+      predictor = ProblyPredictor(representer(heads, sample_axis=0), preprocess=preprocess)
+      names = ("aleatoric", "epistemic")
+      evaluate = partial(predictor.evaluate_outputs, outputs=names)
+      source = image_outputs(features, evaluate, outputs=names, normalize=False)
+      au = source.for_output("aleatoric")
+      eu = source.for_output("epistemic")
+      masks = np.eye(4, dtype=bool)
+      print(au(masks[:2]))
+      print(eu(masks[1:3]))
+
+   The two games share the empty and full images evaluated during setup.
+   The AU request adds two masks, each showing one region (0 or 1).
+   The EU request reuses the score for region 1 and adds only region 2.
+   Together the games evaluate five inputs. Separate sources would evaluate
+   eight, including repeats. Batching determines the number of forward passes.
+
+Each game works with :class:`~shapiq.game_theory.ExactComputer`, approximators and
+the benchmark. For plotting, see :doc:`region contributions and pairs
+<auto_examples/visualization/plot_region_attribution_and_interactions>`.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   vision.image_outputs
+   vision.ViTRegionEncoder
+   vision.ViTRegionFeatures
+
 .. _games-utilities:
 
 Utilities

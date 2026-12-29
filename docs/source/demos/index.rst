@@ -25,6 +25,15 @@ takes too long or needs too large a model to run with the docs, and it shows wha
       image regions and words of five COCO photos, explained as in FIxLIP and computed with
       ProxySHAP.
 
+   .. grid-item-card:: Can models agree and still be wrong?
+      :link: probly/index
+      :link-type: doc
+      :img-top: /_static/images/hero_probly_demo.png
+      :img-alt: A cat on blue and five classifiers' predictions under a background colour change.
+
+      Change the background of a cat or dog and compare three training conditions.
+      Explain the prediction, uncertainty and disagreement with probly and shapiq.
+
    .. grid-item-card:: From Shapley values to the full decomposition
       :link: ../introduction/how-much-explained
       :link-type: doc
@@ -50,4 +59,5 @@ takes too long or needs too large a model to run with the docs, and it shows wha
    :hidden:
 
    fixlip/index
+   probly/index
    graphshapiq-explorer/index

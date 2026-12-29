@@ -11,6 +11,8 @@ try:
 except ImportError:  # pragma: no cover - _version.py is generated at build time
     __version__ = "0.0.0"
 
+from ._members import ExplanationSummary, summarize_explanations
+
 # approximator classes
 from .approximator import (
     SHAPIQ,
@@ -71,6 +73,7 @@ from .plot import (
     bar_plot,
     beeswarm_plot,
     force_plot,
+    member_plot,
     network_plot,
     scatter_2d_plot,
     scatter_plot,
@@ -96,6 +99,8 @@ __all__ = [
     # base
     "InteractionValues",
     "InteractionValuesBatch",
+    "ExplanationSummary",
+    "summarize_explanations",
     "ExactComputer",
     "Game",
     # approximators
@@ -141,6 +146,7 @@ __all__ = [
     "stacked_bar_plot",
     "force_plot",
     "bar_plot",
+    "member_plot",
     "si_graph_plot",
     "waterfall_plot",
     "sentence_plot",

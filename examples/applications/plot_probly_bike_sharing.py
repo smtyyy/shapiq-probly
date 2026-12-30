@@ -10,8 +10,8 @@ extra we can explain both the predicted count and the spread across trees.
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+import pandas as pd
 from probly.representer import representer
-from sklearn.datasets import fetch_openml
 from sklearn.ensemble import RandomForestRegressor
 
 from shapiq import ExactComputer
@@ -22,13 +22,16 @@ from shapiq_games.probly import ProblyPredictor
 # %%
 # Compare two mornings at the same hour
 # -------------------------------------
-# Use the hourly records of the
+# Use shapiq's copy of the hourly
 # `Bike Sharing dataset <https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset>`_
-# (H. Fanaee-T, CC BY 4.0, via OpenML 42713). Fit only on 2011. Compare
+# (H. Fanaee-T, CC BY 4.0, OpenML 42713). Fit only on 2011. Compare
 # the first working day at 8 am in 2012 with the preceding non-working day
 # at 8 am. Temperature is in degrees Celsius and humidity is a fraction.
 
-records = fetch_openml(data_id=42713, as_frame=True).frame
+records = pd.read_csv(
+    "https://raw.githubusercontent.com/mmschlk/shapiq/"
+    "336096d78e24005ef759f2cb7d618b6f9ca33baa/data/bike.csv"
+)
 names = ["hour", "workingday", "temp", "humidity"]
 train = records[records.year == 2011]
 background = train[names].to_numpy(dtype=float)

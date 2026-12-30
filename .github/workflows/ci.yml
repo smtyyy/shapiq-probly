@@ -201,6 +201,7 @@ jobs:
             -   name: Run unit tests and measure coverage
                 run: uv run pytest "tests/shapiq" --cov=shapiq --cov-report=xml -n logical
             -   name: Upload coverage to codecov
+                if: github.repository != 'smtyyy/shapiq-probly'
                 uses: codecov/codecov-action@v7
                 with:
                     token: ${{ secrets.CODECOV_TOKEN }}

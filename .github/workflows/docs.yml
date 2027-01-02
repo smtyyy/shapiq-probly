@@ -1,8 +1,8 @@
-# Builds the documentation with every gallery example, but only on request: a reviewer adds the
-# label "build docs" to a pull request (the build then reruns on every push while the label is on),
-# or someone runs the workflow from the Actions tab. Any Sphinx warning fails the build.
+# Strict Sphinx build with gallery execution. Only main pushes on this fork publish.
 name: Documentation
 on:
+    push:
+        branches: [main]
     pull_request:
         types: [labeled, synchronize, reopened]
     workflow_dispatch:
@@ -11,7 +11,8 @@ jobs:
         name: Build Documentation
         # a "labeled" event builds only for the docs label itself, not when other labels are added
         if: >-
-            github.event_name == 'workflow_dispatch'
+            (github.event_name == 'push' && github.repository == 'smtyyy/shapiq-probly')
+            || github.event_name == 'workflow_dispatch'
             || (github.event.action == 'labeled' && github.event.label.name == 'build docs')
             || (github.event.action != 'labeled'
                 && contains(github.event.pull_request.labels.*.name, 'build docs'))
@@ -20,10 +21,12 @@ jobs:
         permissions:
             contents: read
         concurrency:
-            group: docs-${{ github.event.pull_request.number || github.ref }}
+            group: docs-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
             cancel-in-progress: true
         steps:
             -   uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
             -   name: Set up Python and uv
                 uses: astral-sh/setup-uv@v7
                 with:
@@ -46,7 +49,9 @@ jobs:
                     uv venv
                     bash docs/install_dependencies.sh
             -   name: Build documentation
-                run: uv run --no-sync sphinx-build -W --keep-going -b html docs/source docs/build/html
+                env:
+                    FORK_PAGES_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
+                run: uv run --no-sync sphinx-build -W --keep-going -b html -d docs/build/doctrees docs/source docs/build/html
             -   name: Upload the built documentation
                 if: ${{ !cancelled() }}
                 uses: actions/upload-artifact@v7
@@ -55,3 +60,41 @@ jobs:
                     path: docs/build/html
                     retention-days: 7
                     if-no-files-found: ignore
+            -   name: Validate the published files
+                if: github.event_name == 'push'
+                run: |
+                    uv run --no-sync python docs/source/demos/probly/compute/verify.py
+                    python docs/check_pages.py
+            -   uses: actions/upload-pages-artifact@v5
+                if: github.event_name == 'push'
+                with:
+                    path: docs/build/html
+
+    deploy:
+        name: Publish fork documentation
+        needs: build_docs
+        if: github.repository == 'smtyyy/shapiq-probly' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        concurrency:
+            group: github-pages
+            queue: max
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            -   name: Check main after waiting for earlier deployments
+                id: main
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                run: |
+                    sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+                    echo "sha=$sha" >> "$GITHUB_OUTPUT"
+            -   name: Deploy the current revision
+                if: steps.main.outputs.sha == github.sha
+                id: deployment
+                uses: actions/deploy-pages@v5

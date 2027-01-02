@@ -1,0 +1,9 @@
+/* Keep the fork and official documentation links visible on narrow screens. */
+.announcement {
+  height: auto;
+  min-height: var(--header-height);
+}
+
+.announcement-content {
+  white-space: normal;
+}

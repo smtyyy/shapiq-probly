@@ -460,15 +460,17 @@ _PYPI_ICON = (
     ".248.248 0 0 0-.25 0ZM2.5 5.677v5.372c0 .09.047.171.125.216l4.625 2.683V8.432Zm6.25 8.271"
     ' 4.625-2.683a.25.25 0 0 0 .125-.216V5.677L8.75 8.432Z"></path></svg>'
 )
+_fork_sha = os.environ.get("FORK_PAGES_SHA")
+_repository = "smtyyy/shapiq-probly" if _fork_sha else "mmschlk/shapiq"
 html_theme_options = {
     "sidebar_hide_name": True,  # the logo (inline, see _inline_logo) carries the name
     # "view" and "edit" buttons; _templates/components maps the gallery pages to their scripts
     # and leaves them out on the generated API pages, which have no source file in the repository
-    "source_repository": "https://github.com/mmschlk/shapiq/",
+    "source_repository": f"https://github.com/{_repository}/",
     "source_branch": "main",
     "source_directory": "docs/source/",
     "footer_icons": [
-        {"name": "GitHub", "url": "https://github.com/mmschlk/shapiq", "html": _GITHUB_ICON},
+        {"name": "GitHub", "url": f"https://github.com/{_repository}", "html": _GITHUB_ICON},
         {"name": "PyPI", "url": "https://pypi.org/project/shapiq/", "html": _PYPI_ICON},
     ],
     # brand colors of the probly and shapiq family (see _static/css/tokens.css), darkened or
@@ -492,6 +494,35 @@ html_theme_options = {
         "color-code-background": "var(--shapiq-surface-raised)",
     },
 }
+
+if _fork_sha:
+    if not re.fullmatch(r"[a-f0-9]{40}", _fork_sha):
+        msg = "FORK_PAGES_SHA must be a full Git commit SHA."
+        raise ValueError(msg)
+    html_baseurl = "https://smtyyy.github.io/shapiq-probly/"
+    html_css_files.append("css/fork-pages.css")
+    html_theme_options["announcement"] = (
+        f'Fork · <a href="https://github.com/{_repository}">{_repository}</a>'
+        f' · main @ <a href="https://github.com/{_repository}/commit/{_fork_sha}">{_fork_sha[:8]}</a>'
+        ' · <a href="https://shapiq.readthedocs.io/en/stable/">Official docs</a>'
+    )
+
+_NOINDEX = '<meta name="robots" content="noindex">' if _fork_sha else ""
+
+
+def _fork_development_links(_app, docname: str, source: list[str]) -> None:
+    """Keep the homepage and development installation instructions on this fork."""
+    if docname in {"index", "introduction/installation"}:
+        repo = f"https://github.com/{_repository}"
+        source[0] = source[0].replace("https://github.com/mmschlk/shapiq", repo)
+        source[0] = source[0].replace(f"git clone {repo}.git", f"git clone {repo}.git shapiq")
+
+
+def _noindex_fork(_app, _pagename, template, context, _doctree) -> None:
+    """Keep Pages out of search results. Furo already marks its own search page."""
+    if template != "search.html":
+        context["metatags"] = context.get("metatags", "") + _NOINDEX
+
 
 html_sidebars = {
     "**": [
@@ -743,7 +774,7 @@ _REDIRECTS = {
 _REDIRECT_PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8">{noindex}
   <title>Moved</title>
   <meta http-equiv="refresh" content="0; url={target}">
   <link rel="canonical" href="{target}">
@@ -764,11 +795,14 @@ def _write_redirects(app, exception) -> None:
             continue
         page.parent.mkdir(parents=True, exist_ok=True)
         target = Path(os.path.relpath(outdir / f"{new}.html", page.parent)).as_posix()
-        page.write_text(_REDIRECT_PAGE.format(target=target), encoding="utf-8")
+        page.write_text(_REDIRECT_PAGE.format(target=target, noindex=_NOINDEX), encoding="utf-8")
 
 
 def setup(app) -> None:
     """Connect the docstring handler (before napoleon, which formats the docstrings)."""
+    if _fork_sha:
+        app.connect("html-page-context", _noindex_fork)
+        app.connect("source-read", _fork_development_links)
     app.connect("autodoc-process-docstring", _use_the_defining_module_docstring, priority=400)
     app.connect("missing-reference", _link_reexported_names)
     app.connect("build-finished", _write_redirects)
